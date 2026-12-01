@@ -42,6 +42,7 @@ grid_arrays::grid_arrays(const grid_array_pars& grid_array_pars_in)
 
 	: gridfn_data_(NULL),
 	  ghosted_gridfn_data_(NULL),
+	  invalid_gridfn_value_(0.0),
 
 	  // these are all set properly by setup_gridfn_storage()
 	  min_gfn_(0), max_gfn_(0),
@@ -72,7 +73,11 @@ void grid_arrays::setup_gridfn_storage
 	(const gridfn_pars& gridfn_pars_in,
 	 const gridfn_pars& ghosted_gridfn_pars_in)
 {
-assert(gridfn_data_ == NULL);
+if (gridfn_data_ != NULL)
+   then {
+	jtutil::note_array_bounds_error();
+	return;
+	}
 gridfn_data_ = new jtutil::array3d<fp>(gridfn_pars_in.min_gfn,
 				       gridfn_pars_in.max_gfn,
 				       min_irho(), max_irho(),
@@ -82,7 +87,13 @@ gridfn_data_ = new jtutil::array3d<fp>(gridfn_pars_in.min_gfn,
 				       gridfn_pars_in.irho_stride,
 				       gridfn_pars_in.isigma_stride);
 
-assert(ghosted_gridfn_data_ == NULL);
+if (ghosted_gridfn_data_ != NULL)
+   then {
+	jtutil::note_array_bounds_error();
+	delete gridfn_data_;
+	gridfn_data_ = NULL;
+	return;
+	}
 ghosted_gridfn_data_
 	= new jtutil::array3d<fp>
 			(ghosted_gridfn_pars_in.min_gfn,

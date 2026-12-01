@@ -147,7 +147,12 @@ if (! ((hn >= 1) && (hn <= N_horizons)) )
 		   ,
 		   hn, int(N_horizons));			/*NOTREACHED*/
 
-assert(state.AH_data_array[hn] != NULL);
+if (state.AH_data_array == NULL || state.AH_data_array[hn] == NULL)
+   then {
+	CCTK_VInfo(CCTK_THORNSTRING,
+	           "Skipping announcement for uninitialized horizon %d", hn);
+	return;
+	}
 const struct AH_data& AH_data = *state.AH_data_array[hn];
 
 // only try to announce AH info if we've found AHs at this time level

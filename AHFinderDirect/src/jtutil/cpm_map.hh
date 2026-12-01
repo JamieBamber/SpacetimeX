@@ -29,6 +29,8 @@
 
 namespace jtutil
 	  {
+void note_array_bounds_error();
+
 template <typename fp_t>
 class	cpm_map
 	{
@@ -59,13 +61,21 @@ public:
 		}
 	int map(int i) const
 		{
-		assert(in_domain(i));
+		if (!in_domain(i))
+		   then {
+			note_array_bounds_error();
+			i = i < min_i_ ? min_i_ : max_i_;
+			}
 		return map_unchecked(i);
 		}
 	int inv_map(int j) const
 		{
 		int i = inv_map_unchecked(j);
-		assert(in_domain(i));
+		if (!in_domain(i))
+		   then {
+			note_array_bounds_error();
+			i = i < min_i_ ? min_i_ : max_i_;
+			}
 		return i;
 		}
 

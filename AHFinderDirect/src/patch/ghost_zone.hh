@@ -673,7 +673,8 @@ public:
 	// what is the  posn  value of the y points in this Jacobian row?
 	int Jacobian_y_ipar_posn(int x_iperp, int x_ipar) const
 		{
-		assert(Jacobian_y_ipar_posn_ != NULL);
+		if (Jacobian_y_ipar_posn_ == NULL)
+		   then { jtutil::note_array_bounds_error(); return -1; }
 		const int y_iperp = Jacobian_y_iperp(x_iperp);
 		return (*Jacobian_y_ipar_posn_)(y_iperp, x_ipar);
 		}
@@ -687,9 +688,10 @@ public:
 	//	y_posn = Jacobian_y_ipar_posn(x_iperp, x_ipar)
 	fp Jacobian(int x_iperp, int x_ipar, int y_ipar_m) const
 		{
-		assert(Jacobian_buffer_ != NULL);
-		assert(y_ipar_m >= Jacobian_min_y_ipar_m_);
-		assert(y_ipar_m <= Jacobian_max_y_ipar_m_);
+		if (Jacobian_buffer_ == NULL
+		    || y_ipar_m < Jacobian_min_y_ipar_m_
+		    || y_ipar_m > Jacobian_max_y_ipar_m_)
+		   then { jtutil::note_array_bounds_error(); return 0.0; }
 		const int y_iperp = Jacobian_y_iperp(x_iperp);
 		return (*Jacobian_buffer_)(y_iperp, x_ipar, y_ipar_m);
 		}
@@ -714,7 +716,8 @@ public:
 	// convert our iperp --> other patch's iperp
 	int other_iperp(int iperp) const
 		{
-		assert(other_iperp_ != NULL);
+		if (other_iperp_ == NULL)
+		   then { jtutil::note_array_bounds_error(); return iperp; }
 		return other_iperp_->map(iperp);
 		}
 

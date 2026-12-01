@@ -264,6 +264,8 @@ IA_[0] = IO_;
 //
 void row_sparse_Jacobian::set_element(int II, int JJ, fp value)
 {
+if (II < 0 || II >= N_rows_ || JJ < 0 || JJ >= N_rows_)
+   then { jtutil::note_array_bounds_error(); return; }
 const int posn = find_element(II,JJ);
 if (posn >= 0)
    then A_[posn] = value;
@@ -279,6 +281,8 @@ if (posn >= 0)
 //
 void row_sparse_Jacobian::sum_into_element(int II, int JJ, fp value)
 {
+if (II < 0 || II >= N_rows_ || JJ < 0 || JJ >= N_rows_)
+   then { jtutil::note_array_bounds_error(); return; }
 const int posn = find_element(II,JJ);
 if (posn >= 0)
    then A_[posn] += value;
@@ -297,6 +301,8 @@ if (posn >= 0)
 int row_sparse_Jacobian::find_element(int II, int JJ)
 	const
 {
+if (II < 0 || II >= N_rows_ || JJ < 0 || JJ >= N_rows_)
+   then { jtutil::note_array_bounds_error(); return -1; }
 if (II >= current_N_rows_)
    then return -1;			// this row not defined yet
 
@@ -329,16 +335,9 @@ printf("row_sparse_Jacobian::insert_element(II=%d,JJ=%d, %s=%d,%d, value=%g)\n",
 #endif
 
 
-if (! ((II == current_N_rows_-1) || (II == current_N_rows_)) )
-   then error_exit(PANIC_EXIT,
-"***** row_sparse_Jacobian::insert_element(II=%d, JJ=%d, value=%g):\n"
-"        attempt to insert element elsewhere than {last row, last row+1}!\n"
-"        N_rows_=%d   current_N_rows_=%d   IO_=%d\n"
-"        N_nonzeros_=%d   N_nonzeros_allocated_=%d\n"
-		   ,
-		   II, JJ, double(value),
-		   N_rows_, current_N_rows_, IO_,
-		   N_nonzeros_, N_nonzeros_allocated_);		/*NOTREACHED*/
+if (II < 0 || II >= N_rows_ || JJ < 0 || JJ >= N_rows_
+    || !((II == current_N_rows_-1) || (II == current_N_rows_)))
+   then { jtutil::note_array_bounds_error(); return -1; }
 
 // start a new row if necessary
 if (II == current_N_rows_)
@@ -346,7 +345,8 @@ if (II == current_N_rows_)
       #ifdef ROW_SPARSE_JACOBIAN__LOG_MAIN_OPS
 	printf("   starting new row: current_N_rows_=%d", current_N_rows_);
       #endif
-	assert(current_N_rows_ < N_rows_);
+	if (current_N_rows_ >= N_rows_)
+	   then { jtutil::note_array_bounds_error(); return -1; }
 	IA_[current_N_rows_+1] = IA_[current_N_rows_];
 	++current_N_rows_;
       #ifdef ROW_SPARSE_JACOBIAN__LOG_MAIN_OPS
@@ -361,11 +361,13 @@ if (II == current_N_rows_)
 	}
 
 // insert into current row
-assert(II == current_N_rows_-1);
+if (II != current_N_rows_-1)
+   then { jtutil::note_array_bounds_error(); return -1; }
 if (IA_[II+1]-IO_ >= N_nonzeros_allocated_)
    then grow_arrays();
 const int posn = IA_[II+1]-IO_;
-assert(posn < N_nonzeros_allocated_);
+if (posn < 0 || posn >= N_nonzeros_allocated_)
+   then { jtutil::note_array_bounds_error(); return -1; }
 JA_[posn] = JJ+IO_;
  A_[posn] = value;
 ++IA_[II+1];
@@ -630,8 +632,11 @@ fp row_sparse_Jacobian__ILUCG::solve_linear_system
 	 const struct linear_solver_pars& pars,
 	 bool print_msg_flag)
 {
-assert(IO_ == Fortran_index_origin);	// ILUCG uses Fortran indices
-assert(current_N_rows_ == N_rows_);	// matrix must be fully defined
+if (IO_ != Fortran_index_origin || current_N_rows_ != N_rows_)
+   then {
+	jtutil::note_array_bounds_error();
+	return 0.0;
+	}
 
 //
 // if this is our first call, allocate the scratch arrays
@@ -790,8 +795,11 @@ fp row_sparse_Jacobian__UMFPACK::solve_linear_system
 {
 int status;
 
-assert(IO_ == C_index_origin);		// UMFPACK uses C indices
-assert(current_N_rows_ == N_rows_);	// matrix must be fully defined
+if (IO_ != C_index_origin || current_N_rows_ != N_rows_)
+   then {
+	jtutil::note_array_bounds_error();
+	return 0.0;
+	}
 
 if (print_msg_flag)
    then {
@@ -835,7 +843,11 @@ if (Symbolic_ == NULL)
 //
 // do the sparse LU decomposition
 //
-assert(Symbolic_ != NULL);
+if (Symbolic_ == NULL)
+   then {
+	jtutil::note_array_bounds_error();
+	return 0.0;
+	}
 if (print_msg_flag)
    then CCTK_VInfo(CCTK_THORNSTRING,
 		   "   UMFPACK sparse LU decomposition");

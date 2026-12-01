@@ -30,6 +30,8 @@
 
 namespace jtutil
 	  {
+void note_array_bounds_error();
+
 template <typename fp_t>
 class	linear_map
 	{
@@ -55,7 +57,8 @@ public:
 		{ return origin_ + delta_*i; }
 	fp_t fp_of_int(int i) const
 		{
-		assert(is_in_range(i));
+		if (!is_in_range(i))
+		   then { note_array_bounds_error(); i = clamp(i); }
 		return fp_of_int_unchecked(i);
 		}
 

@@ -20,6 +20,7 @@
 
 #include <assert.h>
 #include <stddef.h>	// NULL
+#include <stdio.h>	// fprintf(), stderr (standalone bounds diagnostics)
 #include <stdlib.h>	// size_t
 
 // we want to instantiate templates with CCTK_* types
@@ -32,6 +33,39 @@
 #include "stdc.h"
 #include "util.hh"
 #include "array.hh"
+
+namespace jtutil
+{
+namespace {
+bool array_bounds_error_flag = false;
+}
+
+void note_array_bounds_error()
+{
+if (!array_bounds_error_flag)
+   then {
+#ifdef STANDALONE_TEST
+	fprintf(stderr,
+	        "AHFinderDirect: caught an internal array bounds error; "
+	        "using scratch storage\n");
+#else
+	CCTK_INFO("Caught an internal array bounds error; using scratch storage "
+	          "and abandoning the affected horizon search");
+#endif
+	}
+array_bounds_error_flag = true;
+}
+
+void clear_array_bounds_error()
+{
+array_bounds_error_flag = false;
+}
+
+bool array_bounds_error_occurred()
+{
+return array_bounds_error_flag;
+}
+}
 
 //******************************************************************************
 //******************************************************************************
@@ -50,6 +84,7 @@ array1d<T>::array1d(int min_i_in, int max_i_in,
 	  offset_(0),		// temp value, changed below
 	  stride_i_(stride_i_in),
 	  min_i_(min_i_in), max_i_(max_i_in),
+	  invalid_value_(T(0)),
 	  we_own_array_(array_in == NULL)
 {
 if (stride_i_ == 0)
@@ -57,7 +92,8 @@ if (stride_i_ == 0)
 
 // must use unchecked subscripting here since setup isn't done yet
 offset_ = - subscript_unchecked(min_i_);		// RHS uses offset_ = 0
-assert( subscript_unchecked(min_i_) == 0 );
+if (subscript_unchecked(min_i_) != 0)
+   then note_array_bounds_error();
 max_subscript_ = subscript_unchecked(max_i_);
 
 if (we_own_array_)
@@ -109,6 +145,7 @@ array2d<T>::array2d(int min_i_in, int max_i_in,
 	  stride_i_(stride_i_in), stride_j_(stride_j_in),
 	  min_i_(min_i_in), max_i_(max_i_in),
 	  min_j_(min_j_in), max_j_(max_j_in),
+	  invalid_value_(T(0)),
 	  we_own_array_(array_in == NULL)
 {
 if (stride_j_ == 0)
@@ -118,7 +155,8 @@ if (stride_i_ == 0)
 
 // must use unchecked subscripting here since setup isn't done yet
 offset_ = - subscript_unchecked(min_i_,min_j_);		// RHS uses offset_ = 0
-assert( subscript_unchecked(min_i_,min_j_) == 0 );
+if (subscript_unchecked(min_i_,min_j_) != 0)
+   then note_array_bounds_error();
 max_subscript_ = subscript_unchecked(max_i_,max_j_);
 
 if (we_own_array_)
@@ -177,6 +215,7 @@ array3d<T>::array3d(int min_i_in, int max_i_in,
 	  min_i_(min_i_in), max_i_(max_i_in),
 	  min_j_(min_j_in), max_j_(max_j_in),
 	  min_k_(min_k_in), max_k_(max_k_in),
+	  invalid_value_(T(0)),
 	  we_own_array_(array_in == NULL)
 {
 if (stride_k_ == 0)
@@ -188,7 +227,8 @@ if (stride_i_ == 0)
 
 // must use unchecked subscripting here since setup isn't done yet
 offset_ = - subscript_unchecked(min_i_,min_j_,min_k_);	// RHS uses offset_ = 0
-assert( subscript_unchecked(min_i_,min_j_,min_k_) == 0 );
+if (subscript_unchecked(min_i_,min_j_,min_k_) != 0)
+   then note_array_bounds_error();
 max_subscript_ = subscript_unchecked(max_i_,max_j_,max_k_);
 
 if (we_own_array_)

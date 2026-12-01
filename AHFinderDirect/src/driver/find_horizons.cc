@@ -1686,7 +1686,12 @@ if (state.method == method__find_horizons && !calibration_search)
 	if (!active_flag
 	    || (!dynamic_horizon_assignment && !hs.is_hn_genuine(hn)))
 	   then continue;
-	assert( state.AH_data_array[hn] != NULL );
+	if (state.AH_data_array == NULL || state.AH_data_array[hn] == NULL)
+	   then {
+		CCTK_VInfo(CCTK_THORNSTRING,
+		           "Skipping uninitialized horizon %d", hn);
+		continue;
+		}
 	struct AH_data& AH_data = *state.AH_data_array[hn];
 	if (!AH_data.search_flag)
 	   then continue;
@@ -1916,14 +1921,25 @@ const bool active_flag = (my_proc == 0);
 
 if (active_flag)
    then {
-	assert( hs.N_horizons() == N_horizons );
-	assert( hs.my_N_horizons() == N_horizons );
+	if (hs.N_horizons() != N_horizons
+	    || hs.my_N_horizons() != N_horizons)
+	   then {
+		CCTK_INFO("Skipping expansion evaluation for an inconsistent "
+		          "horizon sequence");
+		return;
+		}
 
 		for (int hn = hs.init_hn() ;
 		     hs.is_genuine() ;
 		     hn = hs.next_hn())
 		{
-		assert( AH_data_array[hn] != NULL );
+		if (hn < 1 || hn > N_horizons || AH_data_array[hn] == NULL)
+		   then {
+			CCTK_VInfo(CCTK_THORNSTRING,
+			           "Skipping invalid horizon %d during expansion "
+			           "evaluation", hn);
+			continue;
+			}
 		struct AH_data& AH_data = *AH_data_array[hn];
 		patch_system& ps = *AH_data.ps_ptr;
 
@@ -2023,7 +2039,13 @@ void do_test_expansion_Jacobians(int my_proc, int N_horizons,
 				 int timer_handle)
 {
 const bool active_flag = (my_proc == 0);
-assert(N_horizons >= 1);
+if (N_horizons < 1 || (active_flag
+                       && (AH_data_array == NULL
+                           || AH_data_array[1] == NULL)))
+   then {
+	CCTK_INFO("Skipping Jacobian test because no initialized horizon exists");
+	return;
+	}
 
 const bool print_msg_flag = true;
 const int hn = 1;

@@ -81,8 +81,10 @@ void broadcast_horizon_data(const cGH* GH,
 
 void print_status(int N_active_procs,
 		  const struct iteration_status_buffers& isb);
-void Newton_step(patch_system& ps,
+bool array_accesses_are_ok_on_all_procs();
+bool Newton_step(patch_system& ps,
 		 fp mean_horizon_radius, fp max_allowable_Delta_h_over_h,
+		 fp max_allowable_horizon_radius,
 		 const struct verbose_info& verbose_info);
 
 class dynamic_horizon_scheduler
@@ -119,10 +121,20 @@ private:
 
 	void assign_horizon(int proc, int hn, bool print_assignments)
 	{
-	assert( proc >= 0 && proc < N_active_procs_ );
-	assert( hn > 0 && hn <= N_horizons_ );
-	assert( horizons_[proc] == 0 );
-	assert( task_states_[hn] == task_pending );
+	if (proc < 0 || proc >= N_active_procs_ || hn <= 0 || hn > N_horizons_)
+	   then {
+		CCTK_VInfo(CCTK_THORNSTRING,
+		  "Skipping invalid dynamic horizon assignment proc=%d horizon=%d",
+		  proc, hn);
+		return;
+		}
+	if (horizons_[proc] != 0 || task_states_[hn] != task_pending)
+	   then {
+		CCTK_VInfo(CCTK_THORNSTRING,
+		  "Skipping inconsistent dynamic horizon assignment proc=%d horizon=%d",
+		  proc, hn);
+		return;
+		}
 	task_states_[hn] = task_running;
 	owners_[hn] = proc;
 	horizons_[proc] = hn;
@@ -232,9 +244,14 @@ public:
 	  if (!isb.finished_horizon_buffer[proc])
 	     then continue;
 	  const int hn = isb.hn_buffer[proc];
-	  assert( hn > 0 );
-	  assert( horizons_[proc] == hn );
-	  assert( owners_[hn] == proc );
+	  if (hn <= 0 || hn > N_horizons_ || horizons_[proc] != hn
+	      || owners_[hn] != proc)
+	     then {
+		CCTK_VInfo(CCTK_THORNSTRING,
+		  "Ignoring inconsistent completed horizon assignment "
+		  "proc=%d horizon=%d", proc, hn);
+		continue;
+		}
 	  task_states_[hn] = task_complete;
 	  owners_[hn] = -1;
 	  horizons_[proc] = 0;
@@ -711,6 +728,7 @@ else if (hs.has_genuine_horizons())
         abandon_this_horizon = !dependency_is_valid;
 	for (int iteration = 1 ; ; ++iteration)
 	{
+	jtutil::clear_array_bounds_error();
 	if (verbose_info.print_algorithm_debug)
 	   then CCTK_VInfo(CCTK_THORNSTRING,
 			   "beginning iteration %d (horizon_is_genuine=%d)",
@@ -740,13 +758,15 @@ else if (hs.has_genuine_horizons())
         jtutil::norm<fp> shifted_inner_expansion_Theta_norms;
         jtutil::norm<fp> shifted_product_expansion_Theta_norms;
         jtutil::norm<fp> shifted_mean_curvature_Theta_norms;
-        fp shifted_area;
+        fp shifted_area = 0.0;
 	jtutil::norm<fp> shifted2_Theta_norms;
         jtutil::norm<fp> shifted2_expansion_Theta_norms;
         jtutil::norm<fp> shifted2_inner_expansion_Theta_norms;
         jtutil::norm<fp> shifted2_product_expansion_Theta_norms;
         jtutil::norm<fp> shifted2_mean_curvature_Theta_norms;
-        fp shifted2_area;
+        fp shifted2_area = 0.0;
+        bool expansion_gradients_are_ok =
+          !solver_info.want_expansion_gradients;
         if (solver_info.want_expansion_gradients) {
           if (horizon_is_genuine) {
             ps_ptr->add_to_ghosted_gridfn(epsilon, gfns::gfn__h);
@@ -764,7 +784,11 @@ else if (hs.has_genuine_horizons())
                         &shifted_inner_expansion_Theta_norms,
                         &shifted_product_expansion_Theta_norms,
                         &shifted_mean_curvature_Theta_norms);
-          if (horizon_is_genuine) {
+          const bool shifted_array_accesses_are_ok =
+            array_accesses_are_ok_on_all_procs();
+          if (horizon_is_genuine
+              && raw_shifted_expansion_status == expansion_success
+              && shifted_array_accesses_are_ok) {
             shifted_area = ps_ptr->integrate_gridfn
               (gfns::gfn__one, true, true, true,
                gfns::gfn__h,
@@ -772,6 +796,8 @@ else if (hs.has_genuine_horizons())
                                    gfns::gfn__g_dd_22, gfns::gfn__g_dd_23,
                                                        gfns::gfn__g_dd_33,
                BH_diagnostics_info.integral_method);
+          }
+          if (horizon_is_genuine) {
             ps_ptr->add_to_ghosted_gridfn(-epsilon, gfns::gfn__h);
             // ps_ptr->scale_ghosted_gridfn(1.0/(1.0+epsilon), gfns::gfn__h);
             
@@ -790,7 +816,11 @@ else if (hs.has_genuine_horizons())
                         &shifted2_inner_expansion_Theta_norms,
                         &shifted2_product_expansion_Theta_norms,
                         &shifted2_mean_curvature_Theta_norms);
-          if (horizon_is_genuine) {
+          const bool shifted2_array_accesses_are_ok =
+            array_accesses_are_ok_on_all_procs();
+          if (horizon_is_genuine
+              && raw_shifted2_expansion_status == expansion_success
+              && shifted2_array_accesses_are_ok) {
             shifted2_area = ps_ptr->integrate_gridfn
               (gfns::gfn__one, true, true, true,
                gfns::gfn__h,
@@ -798,9 +828,16 @@ else if (hs.has_genuine_horizons())
                                    gfns::gfn__g_dd_22, gfns::gfn__g_dd_23,
                                                        gfns::gfn__g_dd_33,
                BH_diagnostics_info.integral_method);
+          }
+          if (horizon_is_genuine) {
             ps_ptr->add_to_ghosted_gridfn(epsilon, gfns::gfn__h);
             // ps_ptr->scale_ghosted_gridfn(1.0+epsilon, gfns::gfn__h);
           }
+          expansion_gradients_are_ok =
+            raw_shifted_expansion_status == expansion_success
+            && raw_shifted2_expansion_status == expansion_success
+            && shifted_array_accesses_are_ok
+            && shifted2_array_accesses_are_ok;
         } // if want_expansion_gradients
 
         // now calculate the real values.
@@ -823,8 +860,12 @@ else if (hs.has_genuine_horizons())
                            &inner_expansion_Theta_norms,
                            &product_expansion_Theta_norms,
                            &mean_curvature_Theta_norms);
-        fp area;
-        if (horizon_is_genuine)
+	const bool expansion_array_accesses_are_ok =
+	  array_accesses_are_ok_on_all_procs();
+	        fp area = 0.0;
+	        if (horizon_is_genuine
+	            && raw_expansion_status == expansion_success
+	            && expansion_array_accesses_are_ok)
 	        {
 	        area = ps_ptr->integrate_gridfn
 			(gfns::gfn__one, true, true, true,
@@ -834,7 +875,10 @@ else if (hs.has_genuine_horizons())
 							         gfns::gfn__g_dd_33,
 	                 BH_diagnostics_info.integral_method);
 	        }
-	const bool Theta_is_ok = (raw_expansion_status == expansion_success);
+	const bool array_accesses_are_ok = array_accesses_are_ok_on_all_procs();
+	const bool Theta_is_ok =
+	  raw_expansion_status == expansion_success
+	  && expansion_array_accesses_are_ok && array_accesses_are_ok;
         const bool norms_are_ok = horizon_is_genuine && Theta_is_ok;
 
         if (norms_are_ok) {
@@ -914,11 +958,25 @@ else if (hs.has_genuine_horizons())
                 // const fp mean_inner_expansion_gradient = ! solver_info.want_expansion_gradients ? 0.0 : (shifted_inner_expansion_Theta_norms.mean() - inner_expansion_Theta_norms.mean()) / epsilon;
                 // const fp mean_product_expansion_gradient = ! solver_info.want_expansion_gradients ? 0.0 : (shifted_product_expansion_Theta_norms.mean() - product_expansion_Theta_norms.mean()) / epsilon;
                 // const fp mean_mean_curvature_gradient  = ! solver_info.want_expansion_gradients ? 0.0 : (shifted_mean_curvature_Theta_norms.mean()  - mean_curvature_Theta_norms.mean() ) / epsilon;
-                const fp area_gradient                 = ! solver_info.want_expansion_gradients ? 0.0 : (shifted_area                               - shifted2_area                              ) / (2*epsilon);
-                const fp mean_expansion_gradient       = ! solver_info.want_expansion_gradients ? 0.0 : (shifted_expansion_Theta_norms.mean()       - shifted2_expansion_Theta_norms.mean()      ) / (2*epsilon);
-                const fp mean_inner_expansion_gradient = ! solver_info.want_expansion_gradients ? 0.0 : (shifted_inner_expansion_Theta_norms.mean() - shifted2_inner_expansion_Theta_norms.mean()) / (2*epsilon);
-                const fp mean_product_expansion_gradient = ! solver_info.want_expansion_gradients ? 0.0 : (shifted_product_expansion_Theta_norms.mean() - shifted2_product_expansion_Theta_norms.mean()) / (2*epsilon);
-                const fp mean_mean_curvature_gradient  = ! solver_info.want_expansion_gradients ? 0.0 : (shifted_mean_curvature_Theta_norms.mean()  - shifted2_mean_curvature_Theta_norms.mean() ) / (2*epsilon);
+                const fp area_gradient =
+                  !expansion_gradients_are_ok ? 0.0
+                  : (shifted_area - shifted2_area) / (2*epsilon);
+                const fp mean_expansion_gradient =
+                  !expansion_gradients_are_ok ? 0.0
+                  : (shifted_expansion_Theta_norms.mean()
+                     - shifted2_expansion_Theta_norms.mean()) / (2*epsilon);
+                const fp mean_inner_expansion_gradient =
+                  !expansion_gradients_are_ok ? 0.0
+                  : (shifted_inner_expansion_Theta_norms.mean()
+                     - shifted2_inner_expansion_Theta_norms.mean()) / (2*epsilon);
+                const fp mean_product_expansion_gradient =
+                  !expansion_gradients_are_ok ? 0.0
+                  : (shifted_product_expansion_Theta_norms.mean()
+                     - shifted2_product_expansion_Theta_norms.mean()) / (2*epsilon);
+                const fp mean_mean_curvature_gradient =
+                  !expansion_gradients_are_ok ? 0.0
+                  : (shifted_mean_curvature_Theta_norms.mean()
+                     - shifted2_mean_curvature_Theta_norms.mean()) / (2*epsilon);
 		BH_diagnostics.compute(*ps_ptr,
                                        area,
                                        mean_expansion,
@@ -964,13 +1022,14 @@ else if (hs.has_genuine_horizons())
 	// then pretend expansion() returned a "surface too large" error status
 	//
 	jtutil::norm<fp> h_norms;
-	if (horizon_is_genuine) {
+	if (norms_are_ok) {
           ps_ptr->ghosted_gridfn_norms(gfns::gfn__h, h_norms);
         }
 	const fp mean_horizon_radius
-		= horizon_is_genuine ? h_norms.mean() : 0.0;
+		= norms_are_ok ? h_norms.mean() : 0.0;
 	const bool horizon_is_too_large
-		= (mean_horizon_radius > solver_info
+		= norms_are_ok
+		  && (mean_horizon_radius > solver_info
 					 .max_allowable_horizon_radius[hn]);
 
 	const enum expansion_status effective_expansion_status
@@ -1209,7 +1268,9 @@ else if (hs.has_genuine_horizons())
 		      ? solver_info.max_allowable_horizon_radius[hn]
 		      : -1.0,
 		  verbose_info.print_algorithm_details);
-	const bool Jacobian_is_ok = (Jacobian_status == expansion_success);
+	const bool Jacobian_is_ok =
+	  Jacobian_status == expansion_success
+	  && array_accesses_are_ok_on_all_procs();
 
 
 	//
@@ -1271,10 +1332,19 @@ else if (hs.has_genuine_horizons())
 	//
 	// take the Newton step (scaled if need be)
 	//
-	Newton_step(*ps_ptr,
-		    mean_horizon_radius, solver_info
-					 .max_allowable_Delta_h_over_h,
-		    verbose_info);
+	const bool Newton_step_is_ok =
+	  Newton_step(*ps_ptr,
+		      mean_horizon_radius,
+		      solver_info.max_allowable_Delta_h_over_h,
+		      solver_info.max_allowable_horizon_radius[hn],
+		      verbose_info);
+	if (!Newton_step_is_ok)
+	   then {
+		CCTK_VInfo(CCTK_THORNSTRING,
+		  "Rejecting unsafe Newton step for horizon %d; "
+		  "the previous valid surface will be restored", hn);
+		abandon_this_horizon = true;
+		}
 
 	// end of this Newton iteration
 	}
@@ -1453,8 +1523,10 @@ else if (hs.has_genuine_horizons())
        then static_hn = hs.next_hn();
     }
 
-// we should never get to here
-assert( false );
+// A malformed or unexpectedly exhausted horizon sequence is recoverable:
+// leave this AHFinderDirect call without affecting the evolution.
+CCTK_INFO("Horizon sequence ended unexpectedly; abandoning this search call");
+return;
 }
 
 //******************************************************************************
@@ -1500,8 +1572,11 @@ bool broadcast_status(const cGH* GH,
 		      bool I_need_more_iterations,
 		      struct iteration_status_buffers& isb)
 {
-assert( my_proc >= 0 );
-assert( my_proc < N_procs );
+const bool my_proc_is_valid = my_proc >= 0 && my_proc < N_procs;
+if (!my_proc_is_valid)
+   then CCTK_VInfo(CCTK_THORNSTRING,
+          "Ignoring invalid AHFinderDirect process index %d (N_procs=%d)",
+          my_proc, N_procs);
 
 //
 // We do the broadcast via a Cactus reduction operation (this is a KLUDGE,
@@ -1565,11 +1640,8 @@ jtutil::array2d<CCTK_REAL>& receive_buffer = *isb.receive_buffer_ptr;
 // pack this processor's values into the reduction buffer
 //
 jtutil::zero_C_array(send_buffer.N_array(), send_buffer.data_array());
-if (my_active_flag)
+if (my_active_flag && my_proc_is_valid && send_buffer.is_valid_i(my_proc))
    then {
-	assert( send_buffer.is_valid_i(my_proc) );
-	assert( hn >= 0 );
-	assert( iteration > 0 );
 	send_buffer(my_proc, buffer_var__hn) = hn;
 	send_buffer(my_proc, buffer_var__iteration) = iteration;
 	send_buffer(my_proc, buffer_var__expansion_status)
@@ -1735,18 +1807,30 @@ if (broadcast_flag)
 				     isigma <= p.max_isigma() ;
 				     ++isigma)
 				{
-				assert( posn < horizon_buffers.N_buffer );
-				horizon_buffers.send_buffer[posn++]
-				  = p.ghosted_gridfn(gfns::gfn__h, irho,isigma);
+				if (posn < horizon_buffers.N_buffer)
+				   then horizon_buffers.send_buffer[posn]
+				     = p.ghosted_gridfn(gfns::gfn__h, irho,isigma);
+				   else jtutil::note_array_bounds_error();
+				++posn;
 				}
 				}
 			}
 		}
-        horizon_buffers.send_buffer[posn++] = AH_data.initial_find_flag;
-        horizon_buffers.send_buffer[posn++] = AH_data.really_initial_find_flag;
-        horizon_buffers.send_buffer[posn++] = AH_data.search_flag;
-        horizon_buffers.send_buffer[posn++] = AH_data.found_flag;
-        assert( posn == horizon_buffers.N_buffer );
+#define AHFINDERDIRECT_SAFE_PACK(value_)                                      \
+        do {                                                                  \
+          if (posn < horizon_buffers.N_buffer)                                \
+             horizon_buffers.send_buffer[posn] = (value_);                    \
+          else                                                                \
+             jtutil::note_array_bounds_error();                               \
+          ++posn;                                                             \
+        } while (0)
+        AHFINDERDIRECT_SAFE_PACK(AH_data.initial_find_flag);
+        AHFINDERDIRECT_SAFE_PACK(AH_data.really_initial_find_flag);
+        AHFINDERDIRECT_SAFE_PACK(AH_data.search_flag);
+        AHFINDERDIRECT_SAFE_PACK(AH_data.found_flag);
+#undef AHFINDERDIRECT_SAFE_PACK
+        if (posn != horizon_buffers.N_buffer)
+           then jtutil::note_array_bounds_error();
 	}
    else jtutil::zero_C_array(horizon_buffers.N_buffer,
 			     horizon_buffers.send_buffer);
@@ -1805,9 +1889,11 @@ if (!broadcast_flag)
 				     isigma <= p.max_isigma() ;
 				     ++isigma)
 				{
-				assert( posn < horizon_buffers.N_buffer );
-				p.ghosted_gridfn(gfns::gfn__h, irho,isigma)
-				   = horizon_buffers.receive_buffer[posn++];
+				if (posn < horizon_buffers.N_buffer)
+				   then p.ghosted_gridfn(gfns::gfn__h, irho,isigma)
+				     = horizon_buffers.receive_buffer[posn];
+				   else jtutil::note_array_bounds_error();
+				++posn;
 				}
 				}
 			}
@@ -1816,11 +1902,24 @@ if (!broadcast_flag)
 		// (we only broadcast the nominal-grid shape)
 		ps.synchronize();
 		}
-        AH_data.initial_find_flag        = horizon_buffers.receive_buffer[posn++];
-        AH_data.really_initial_find_flag = horizon_buffers.receive_buffer[posn++];
-        AH_data.search_flag              = horizon_buffers.receive_buffer[posn++];
-        AH_data.found_flag               = horizon_buffers.receive_buffer[posn++];
-	assert( posn == horizon_buffers.N_buffer );
+#define AHFINDERDIRECT_SAFE_UNPACK(target_)                                   \
+        do {                                                                  \
+          if (posn < horizon_buffers.N_buffer)                                \
+             (target_) = horizon_buffers.receive_buffer[posn];                \
+          else                                                                \
+             jtutil::note_array_bounds_error();                               \
+          ++posn;                                                             \
+        } while (0)
+        AHFINDERDIRECT_SAFE_UNPACK(AH_data.initial_find_flag);
+        AHFINDERDIRECT_SAFE_UNPACK(AH_data.really_initial_find_flag);
+        AHFINDERDIRECT_SAFE_UNPACK(AH_data.search_flag);
+        AHFINDERDIRECT_SAFE_UNPACK(AH_data.found_flag);
+#undef AHFINDERDIRECT_SAFE_UNPACK
+	if (posn != horizon_buffers.N_buffer)
+	   then {
+		jtutil::note_array_bounds_error();
+		AH_data.found_flag = false;
+		}
 	}
 }
 	  }
@@ -1866,6 +1965,21 @@ void print_status(int N_active_procs,
 
 //******************************************************************************
 
+// Convert the process-local sticky bounds-fault flag into a uniform decision.
+// All callers invoke this at the same point in the Newton collective sequence.
+namespace {
+bool array_accesses_are_ok_on_all_procs()
+{
+const int local_error = jtutil::array_bounds_error_occurred() ? 1 : 0;
+int global_error = 0;
+MPI_Allreduce(&local_error, &global_error, 1, MPI_INT, MPI_MAX,
+              MPI_COMM_WORLD);
+return global_error == 0;
+}
+  }
+
+//******************************************************************************
+
 //
 // This function takes the Newton step, scaling it down if it's too large.
 //
@@ -1878,13 +1992,17 @@ void print_status(int N_active_procs,
 //				  (scaled down) to this size.
 //
 namespace {
-void Newton_step(patch_system& ps,
+bool Newton_step(patch_system& ps,
 		 fp mean_horizon_radius, fp max_allowable_Delta_h_over_h,
+		 fp max_allowable_horizon_radius,
 		 const struct verbose_info& verbose_info)
 {
 //
 // compute scale factor (1 for small steps, <1 for large steps)
 //
+
+if (!isfinite(mean_horizon_radius) || !(mean_horizon_radius > 0.0))
+   then return false;
 
 const fp max_allowable_Delta_h
 	= max_allowable_Delta_h_over_h * mean_horizon_radius;
@@ -1893,9 +2011,53 @@ jtutil::norm<fp> Delta_h_norms;
 ps.gridfn_norms(gfns::gfn__Delta_h, Delta_h_norms);
 const fp max_Delta_h = Delta_h_norms.infinity_norm();
 
-const fp scale = (max_Delta_h <= max_allowable_Delta_h)
-		 ? 1.0
-		 : max_allowable_Delta_h / max_Delta_h;
+if (!isfinite(max_Delta_h) || !isfinite(max_allowable_Delta_h)
+    || max_allowable_Delta_h < 0.0)
+   then return false;
+
+fp scale = (max_Delta_h <= max_allowable_Delta_h || max_Delta_h == 0.0)
+	   ? 1.0
+	   : max_allowable_Delta_h / max_Delta_h;
+
+// The traditional infinity-norm limiter does not ensure that every point
+// remains a valid radius.  Bound the common step scale by every nominal
+// point before modifying h.  Staying slightly inside the bound avoids a
+// roundoff-level h==0 or h==max_radius on the following expansion call.
+const fp radius_floor = 100.0 * FP_EPSILON
+			* jtutil::max(fp(1.0), fabs(mean_horizon_radius));
+fp radius_safe_scale = scale;
+	for (int pn = 0 ; pn < ps.N_patches() ; ++pn)
+	{
+	const patch& p = ps.ith_patch(pn);
+		for (int irho = p.min_irho() ; irho <= p.max_irho() ; ++irho)
+		{
+		for (int isigma = p.min_isigma() ;
+		     isigma <= p.max_isigma() ; ++isigma)
+		{
+		const fp h = p.ghosted_gridfn(gfns::gfn__h, irho,isigma);
+		const fp Delta_h = p.gridfn(gfns::gfn__Delta_h, irho,isigma);
+		if (!isfinite(h) || !isfinite(Delta_h) || !(h > radius_floor)
+		    || (max_allowable_horizon_radius > 0.0
+		        && h > max_allowable_horizon_radius))
+		   then return false;
+
+		if (Delta_h > 0.0)
+		   then radius_safe_scale = jtutil::min
+			(radius_safe_scale, (h - radius_floor) / Delta_h);
+		else if (Delta_h < 0.0 && max_allowable_horizon_radius > 0.0)
+		   then radius_safe_scale = jtutil::min
+			(radius_safe_scale,
+			 (max_allowable_horizon_radius - h) / (-Delta_h));
+		}
+		}
+	}
+
+if (!isfinite(radius_safe_scale) || !(radius_safe_scale > 0.0))
+   then return false;
+if (radius_safe_scale < scale)
+   then scale = 0.99 * radius_safe_scale;
+if (!isfinite(scale) || !(scale > 0.0))
+   then return false;
 
 if (verbose_info.print_algorithm_details)
    then {
@@ -1938,6 +2100,7 @@ if (ps.N_additional_points())
 	ps.ghosted_gridfn_data(gfns::gfn__h)[gnp]
 		-= scale * ps.gridfn_data(gfns::gfn__Delta_h)[np];
 	}
+return true;
 }
 	  }
 

@@ -608,7 +608,12 @@ extern "C"
   }
   for (int n=1; n<=N_horizons; ++n) {
     if (depends_on[n] != 0) {
-      assert (depends_on[n] >= 1 && depends_on[n] < n);
+      if (depends_on[n] < 1 || depends_on[n] >= n) {
+        CCTK_VInfo(CCTK_THORNSTRING,
+                   "Ignoring invalid dependency %d for horizon %d",
+                   int(depends_on[n]), n);
+        continue;
+      }
       if (N_zones_per_right_angle[n] != N_zones_per_right_angle[depends_on[n]]) {
         CCTK_VWarn (FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
                     "AHFinderDirect_setup(): "
@@ -1251,9 +1256,15 @@ int proc = 0;
                      "horizon %d depends on a horizon with a larger index %d",
                      hn, int(depends_on[hn]));
         }
-        const int this_horizons_proc
+        int this_horizons_proc
           = depends_on[hn] == 0 ? proc : proc_of_horizon.at(depends_on[hn]);
-        assert (this_horizons_proc >= 0 && this_horizons_proc < N_procs);
+        if (this_horizons_proc < 0 || this_horizons_proc >= N_procs) {
+          CCTK_VInfo(CCTK_THORNSTRING,
+                     "Invalid process assignment %d for horizon %d; "
+                     "using process 0",
+                     this_horizons_proc, hn);
+          this_horizons_proc = 0;
+        }
         proc_of_horizon.at(hn) = this_horizons_proc;
 	if (verbose_info.print_algorithm_highlights)
 	   then CCTK_VInfo(CCTK_THORNSTRING,

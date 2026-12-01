@@ -313,24 +313,28 @@ public:
 	// gfn ranges
 	int min_gfn() const
 		{
-		assert(gridfn_data_ != NULL);
+		if (gridfn_data_ == NULL)
+		   then { jtutil::note_array_bounds_error(); return 0; }
 		return (*gridfn_data_).min_i();
 		}
 	int max_gfn() const
 		{
-		assert(gridfn_data_ != NULL);
+		if (gridfn_data_ == NULL)
+		   then { jtutil::note_array_bounds_error(); return -1; }
 		return (*gridfn_data_).max_i();
 		}
 	int N_gridfns() const
 		{ return jtutil::how_many_in_range(min_gfn(), max_gfn()); }
 	int ghosted_min_gfn() const
 		{
-		assert(ghosted_gridfn_data_ != NULL);
+		if (ghosted_gridfn_data_ == NULL)
+		   then { jtutil::note_array_bounds_error(); return 0; }
 		return (*ghosted_gridfn_data_).min_i();
 		}
 	int ghosted_max_gfn() const
 		{
-		assert(ghosted_gridfn_data_ != NULL);
+		if (ghosted_gridfn_data_ == NULL)
+		   then { jtutil::note_array_bounds_error(); return -1; }
 		return (*ghosted_gridfn_data_).max_i();
 		}
 	int ghosted_N_gridfns() const
@@ -360,13 +364,17 @@ public:
 	// ... rvalue
 	const fp& gridfn(int gfn,   int irho, int isigma) const
 		{
-		assert(gridfn_data_ != NULL);
+		if (gridfn_data_ == NULL)
+		   then { jtutil::note_array_bounds_error(); invalid_gridfn_value_ = 0.0;
+		          return invalid_gridfn_value_; }
 		return (*gridfn_data_)(gfn, irho, isigma);
 		}
 	// ... lvalue
 	      fp& gridfn(int gfn,   int irho, int isigma)
 		{
-		assert(gridfn_data_ != NULL);
+		if (gridfn_data_ == NULL)
+		   then { jtutil::note_array_bounds_error(); invalid_gridfn_value_ = 0.0;
+		          return invalid_gridfn_value_; }
 		return (*gridfn_data_)(gfn, irho, isigma);
 		}
 
@@ -374,13 +382,17 @@ public:
 	// ... rvalue
 	const fp& ghosted_gridfn(int gfn,   int irho, int isigma) const
 		{
-		assert(gridfn_data_ != NULL);
+		if (ghosted_gridfn_data_ == NULL)
+		   then { jtutil::note_array_bounds_error(); invalid_gridfn_value_ = 0.0;
+		          return invalid_gridfn_value_; }
 		return (*ghosted_gridfn_data_)(gfn, irho, isigma);
 		}
 	// ... lvalue
 	      fp& ghosted_gridfn(int gfn,   int irho, int isigma)
 		{
-		assert(gridfn_data_ != NULL);
+		if (ghosted_gridfn_data_ == NULL)
+		   then { jtutil::note_array_bounds_error(); invalid_gridfn_value_ = 0.0;
+		          return invalid_gridfn_value_; }
 		return (*ghosted_gridfn_data_)(gfn, irho, isigma);
 		}
 
@@ -405,34 +417,40 @@ public:
 	// subscripting info
 	int gfn_stride() const
 		{
-		assert(gridfn_data_ != NULL);
+		if (gridfn_data_ == NULL)
+		   then { jtutil::note_array_bounds_error(); return 0; }
 		return gridfn_data_->subscript_stride_i();
 		}
 	int irho_stride() const
 		{
-		assert(gridfn_data_ != NULL);
+		if (gridfn_data_ == NULL)
+		   then { jtutil::note_array_bounds_error(); return 0; }
 		return gridfn_data_->subscript_stride_j();
 		}
 	int isigma_stride() const
 		{
-		assert(gridfn_data_ != NULL);
+		if (gridfn_data_ == NULL)
+		   then { jtutil::note_array_bounds_error(); return 0; }
 		return gridfn_data_->subscript_stride_k();
 		}
 	int iang_stride(bool want_rho) const
 		{ return want_rho ? irho_stride() : isigma_stride(); }
 	int ghosted_gfn_stride() const
 		{
-		assert(ghosted_gridfn_data_ != NULL);
+		if (ghosted_gridfn_data_ == NULL)
+		   then { jtutil::note_array_bounds_error(); return 0; }
 		return ghosted_gridfn_data_->subscript_stride_i();
 		}
 	int ghosted_irho_stride() const
 		{
-		assert(ghosted_gridfn_data_ != NULL);
+		if (ghosted_gridfn_data_ == NULL)
+		   then { jtutil::note_array_bounds_error(); return 0; }
 		return ghosted_gridfn_data_->subscript_stride_j();
 		}
 	int ghosted_isigma_stride() const
 		{
-		assert(ghosted_gridfn_data_ != NULL);
+		if (ghosted_gridfn_data_ == NULL)
+		   then { jtutil::note_array_bounds_error(); return 0; }
 		return ghosted_gridfn_data_->subscript_stride_k();
 		}
 	int ghosted_iang_stride(bool want_rho) const
@@ -450,15 +468,15 @@ public:
 	// convert (irho,isigma) <--> 1-D 0-origin grid point number (gpn)
 	int gpn_of_irho_isigma(int irho, int isigma) const
 		{
-		assert( is_valid_irho(irho) );
-		assert( is_valid_isigma(isigma) );
+		if (!is_valid_irho(irho) || !is_valid_isigma(isigma))
+		   then { jtutil::note_array_bounds_error(); return -1; }
 		return   (irho   - min_irho()  ) * irho_stride()
 		       + (isigma - min_isigma()) * isigma_stride();
 		}
 	int ghosted_gpn_of_irho_isigma(int irho, int isigma) const
 		{
-		assert( is_valid_ghosted_irho(irho) );
-		assert( is_valid_ghosted_isigma(isigma) );
+		if (!is_valid_ghosted_irho(irho) || !is_valid_ghosted_isigma(isigma))
+		   then { jtutil::note_array_bounds_error(); return -1; }
 		return
 		     (irho   - ghosted_min_irho()  ) * ghosted_irho_stride()
 		   + (isigma - ghosted_min_isigma()) * ghosted_isigma_stride();
@@ -466,23 +484,23 @@ public:
 	// ... current implementation assumes (& verifies) isigma is contiguous
 	void irho_isigma_of_gpn(int gpn, int& irho, int& isigma) const
 		{
-		assert( is_valid_gpn(gpn) );
-		assert( isigma_stride() == 1 );	// implementation restriction
+		if (!is_valid_gpn(gpn) || isigma_stride() != 1)
+		   then { jtutil::note_array_bounds_error(); irho = isigma = 0; return; }
 		irho   = min_irho()   + gpn / N_isigma();
 		isigma = min_isigma() + gpn % N_isigma();
-		assert( is_valid_irho(irho) );
-		assert( is_valid_isigma(isigma) );
+		if (!is_valid_irho(irho) || !is_valid_isigma(isigma))
+		   then { jtutil::note_array_bounds_error(); irho = isigma = 0; }
 		}
 	// ... current implementation assumes (& verifies) isigma is contiguous
 	void ghosted_irho_isigma_of_gpn(int gpn, int& irho, int& isigma) const
 		{
-		assert( is_valid_ghosted_gpn(gpn) );
-		assert( ghosted_isigma_stride() == 1 );	// implementation
+		if (!is_valid_ghosted_gpn(gpn) || ghosted_isigma_stride() != 1)
+		   then { jtutil::note_array_bounds_error(); irho = isigma = 0; return; }
 							// restriction
 		irho   = ghosted_min_irho()   + gpn / ghosted_N_isigma();
 		isigma = ghosted_min_isigma() + gpn % ghosted_N_isigma();
-		assert( is_valid_ghosted_irho(irho) );
-		assert( is_valid_ghosted_isigma(isigma) );
+		if (!is_valid_ghosted_irho(irho) || !is_valid_ghosted_isigma(isigma))
+		   then { jtutil::note_array_bounds_error(); irho = isigma = 0; }
 		}
 
 	// low-level access to data arrays (!!dangerous!!)
@@ -555,6 +573,7 @@ private:
 	// ... indices are (gfn, irho, isigma)
 	jtutil::array3d<fp>* gridfn_data_;
 	jtutil::array3d<fp>* ghosted_gridfn_data_;
+	mutable fp invalid_gridfn_value_;
 
 	// gfn bounds
 	const int min_gfn_,         max_gfn_;

@@ -83,8 +83,8 @@ return buffer;
 //
 int horizon_sequence::append_hn(int hn)
 {
-assert( hn > 0 );			// can only append genuine horizons
-assert( my_N_horizons_ < N_horizons_ );	// make sure there's space for it
+if (hn <= 0 || my_N_horizons_ >= N_horizons_)
+   then return my_N_horizons_;
 my_hn_[my_N_horizons_++] = hn;
 posn_ = 0;
 return my_N_horizons_;

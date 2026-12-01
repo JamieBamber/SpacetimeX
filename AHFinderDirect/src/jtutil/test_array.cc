@@ -50,6 +50,16 @@ sum_RMS_diff += test_array2d_float(true,  print_flag);
 sum_RMS_diff += test_array3d_double(false, print_flag);
 sum_RMS_diff += test_array3d_double(true,  print_flag);
 
+// An invalid access must be recoverable: it is redirected to scratch storage
+// and sets the sticky fault flag without changing a valid array element.
+jtutil::array1d<int> bounds_test(0, 0);
+bounds_test(0) = 17;
+jtutil::clear_array_bounds_error();
+bounds_test(1) = 23;
+if (!jtutil::array_bounds_error_occurred() || bounds_test(0) != 17)
+   then sum_RMS_diff += 1.0;
+jtutil::clear_array_bounds_error();
+
 #ifdef NOT_USED
 sum_RMS_diff += test_array4d_double(false, print_flag);
 sum_RMS_diff += test_array4d_double(true,  print_flag);

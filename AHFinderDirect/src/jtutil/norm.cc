@@ -86,7 +86,8 @@ max_value_ = (N_ == 0) ? x : jtutil::max(max_value_, x);
 namespace jtutil
 	  {
 template<typename fp_t>
-  fp_t norm<fp_t>::mean() const { return sum_/fp_t(N_); }
+  fp_t norm<fp_t>::mean() const
+	{ return is_empty() ? fp_t(0) : sum_/fp_t(N_); }
 template<typename fp_t>
   fp_t norm<fp_t>::std_dev() const
         {
@@ -97,7 +98,7 @@ template<typename fp_t>
   fp_t norm<fp_t>::two_norm() const { return sqrt(sum2_); }
 template<typename fp_t>
   fp_t norm<fp_t>::rms_norm() const
-	{ assert(is_nonempty()); return sqrt(sum2_/fp_t(N_)); }
+	{ return is_empty() ? fp_t(0) : sqrt(sum2_/fp_t(N_)); }
 	  }	// namespace jtutil::
 
 //******************************************************************************

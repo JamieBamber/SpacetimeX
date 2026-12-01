@@ -66,6 +66,13 @@
 
 namespace jtutil
 	  {
+// Array bounds failures must not abort an evolution.  Invalid accesses are
+// redirected to per-array scratch storage and recorded here so the horizon
+// search can be abandoned at its next collective-safe checkpoint.
+void note_array_bounds_error();
+void clear_array_bounds_error();
+bool array_bounds_error_occurred();
+
 template <typename T>
 class	array1d
 	{
@@ -84,13 +91,11 @@ public:
 		{ return offset_ + stride_i_*i; }
 	int subscript(int i) const
 		{
-		// n.b. we want each assert() here to be on a separate
-		//	source line, so an assert() failure message can
-		//	pinpoint *which* index is bad
-		assert( is_valid_i(i) );
+		if (!is_valid_i(i))
+		   then { note_array_bounds_error(); return -1; }
 		const int posn = subscript_unchecked(i);
-		assert(posn >= 0);
-		assert(posn <= max_subscript_);
+		if (posn < 0 || posn > max_subscript_)
+		   then { note_array_bounds_error(); return -1; }
 		return posn;
 		}
 	int subscript_offset() const { return offset_; }
@@ -99,9 +104,19 @@ public:
 
 	// normal-use access functions
 	// ... rvalue
-	const T& operator()(int i) const { return array_[ subscript(i) ]; }
+	const T& operator()(int i) const
+		{
+		const int posn = subscript(i);
+		if (posn < 0) then { invalid_value_ = T(0); return invalid_value_; }
+		return array_[posn];
+		}
 	// ... lvalue
-	      T& operator()(int i)       { return array_[ subscript(i) ]; }
+	      T& operator()(int i)
+		{
+		const int posn = subscript(i);
+		if (posn < 0) then { invalid_value_ = T(0); return invalid_value_; }
+		return array_[posn];
+		}
 
 	// get access to internal 0-origin 1D storage array
 	// (low-level, dangerous, use with caution!)
@@ -141,6 +156,7 @@ private:
 	// min/max array bounds
 	const int min_i_, max_i_;
 	int max_subscript_;
+	mutable T invalid_value_;
 
 	// n.b. put this at end of class since performance doesn't matter
 	bool we_own_array_;	// true ==> array_ --> new[] array which we own
@@ -176,14 +192,11 @@ public:
 		{ return offset_ + stride_i_*i + stride_j_*j; }
 	int subscript(int i, int j) const
 		{
-		// n.b. we want each assert() here to be on a separate
-		//	source line, so an assert() failure message can
-		//	pinpoint *which* index is bad
-		assert( is_valid_i(i) );
-		assert( is_valid_j(j) );
+		if (!is_valid_ij(i,j))
+		   then { note_array_bounds_error(); return -1; }
 		const int posn = subscript_unchecked(i,j);
-		assert(posn >= 0);
-		assert(posn <= max_subscript_);
+		if (posn < 0 || posn > max_subscript_)
+		   then { note_array_bounds_error(); return -1; }
 		return posn;
 		}
 	int subscript_offset() const { return offset_; }
@@ -193,10 +206,18 @@ public:
 	// normal-use access functions
 	// ... rvalue
 	const T& operator()(int i, int j) const
-		{ return array_[ subscript(i,j) ]; }
+		{
+		const int posn = subscript(i,j);
+		if (posn < 0) then { invalid_value_ = T(0); return invalid_value_; }
+		return array_[posn];
+		}
 	// ... lvalue
 	      T& operator()(int i, int j)
-		{ return array_[ subscript(i,j) ]; }
+		{
+		const int posn = subscript(i,j);
+		if (posn < 0) then { invalid_value_ = T(0); return invalid_value_; }
+		return array_[posn];
+		}
 
 	// get access to internal 0-origin 1D storage array
 	// (low-level, dangerous, use with caution!)
@@ -238,6 +259,7 @@ private:
 	const int min_i_, max_i_;
 	const int min_j_, max_j_;
 	int max_subscript_;
+	mutable T invalid_value_;
 
 	// n.b. put this at end of class since performance doesn't matter
 	bool we_own_array_;	// true ==> array_ --> new[] array which we own
@@ -277,15 +299,11 @@ public:
 		{ return offset_ + stride_i_*i + stride_j_*j + stride_k_*k; }
 	int subscript(int i, int j, int k) const
 		{
-		// n.b. we want each assert() here to be on a separate
-		//	source line, so an assert() failure message can
-		//	pinpoint *which* index is bad
-		assert( is_valid_i(i) );
-		assert( is_valid_j(j) );
-		assert( is_valid_k(k) );
+		if (!is_valid_ijk(i,j,k))
+		   then { note_array_bounds_error(); return -1; }
 		const int posn = subscript_unchecked(i,j,k);
-		assert(posn >= 0);
-		assert(posn <= max_subscript_);
+		if (posn < 0 || posn > max_subscript_)
+		   then { note_array_bounds_error(); return -1; }
 		return posn;
 		}
 	int subscript_offset() const { return offset_; }
@@ -296,10 +314,18 @@ public:
 	// normal-use access functions
 	// ... rvalue
 	const T& operator()(int i, int j, int k) const
-		{ return array_[ subscript(i,j,k) ]; }
+		{
+		const int posn = subscript(i,j,k);
+		if (posn < 0) then { invalid_value_ = T(0); return invalid_value_; }
+		return array_[posn];
+		}
 	// ... lvalue
 	      T& operator()(int i, int j, int k)
-		{ return array_[ subscript(i,j,k) ]; }
+		{
+		const int posn = subscript(i,j,k);
+		if (posn < 0) then { invalid_value_ = T(0); return invalid_value_; }
+		return array_[posn];
+		}
 
 	// get access to internal 0-origin 1D storage array
 	// (low-level, dangerous, use with caution!)
@@ -343,6 +369,7 @@ private:
 	const int min_j_, max_j_;
 	const int min_k_, max_k_;
 	int max_subscript_;
+	mutable T invalid_value_;
 
 	// n.b. put this at end of class since performance doesn't matter
 	bool we_own_array_;	// true ==> array_ --> new[] array which we own
