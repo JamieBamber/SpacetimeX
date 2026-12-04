@@ -325,7 +325,8 @@ default:
 	error_exit(ERROR_EXIT,
 "***** patch_system::patch_system(): bad type_in=(int)%d!\n"
 ,
-		   int(type_in));				/*NOTREACHED*/
+		   int(type_in));
+	return;
 	}
 
 if (print_summary_msg_flag)
@@ -1281,7 +1282,8 @@ default:
 	error_exit(PANIC_EXIT,
 "***** patch_system::N_patches_of_type(): bad type=(int)%d!\n"
 "                                         (this should never happen!)\n",
-		   int(type_in));				/*NOTREACHED*/
+		   int(type_in));
+	return 0;
 	}
 }
 
@@ -1308,7 +1310,8 @@ default:
 	error_exit(PANIC_EXIT,
 "***** patch_system::name_of_type(): bad type=(int)%d!\n"
 "                                    (this should never happen!)\n",
-		   int(type_in));				/*NOTREACHED*/
+		   int(type_in));
+	return "invalid";
 	}
 }
 
@@ -1340,7 +1343,8 @@ else if (STRING_EQUAL(name_in, "+xyz octant (rotating)"))
    then return patch_system__plus_xyz_octant_rotating;
 else	error_exit(PANIC_EXIT,
 "***** patch_system::type_of_name(): unknown name=\"%s\"!",
-		   name_in);					/*NOTREACHED*/
+		   name_in);
+	return patch_system__full_sphere;
 }
 
 //******************************************************************************
@@ -1369,7 +1373,8 @@ error_exit(ERROR_EXIT,
 "***** patch_system::plus_or_minus_xyz_patch():\n"
 "        can't find any %c%c patch!"
 ,
-	   (is_plus ? '+' : '-'), ctype);			/*NOTREACHED*/
+	   (is_plus ? '+' : '-'), ctype);
+	return ith_patch(0);
 }
 
 //******************************************************************************
@@ -1390,7 +1395,8 @@ int patch_system::patch_number_of_name(const char* name) const
 error_exit(ERROR_EXIT,
 "***** patch_system::patch_number_of_name():\n"
 "        no patch with name \"%s\"!\n",
-	   name);						/*NOTREACHED*/
+	   name);
+	return -1;
 }
 
 //******************************************************************************
@@ -2011,7 +2017,8 @@ else	error_exit(ERROR_EXIT,
 "        (this should never happen!)\n"
 "        [local] (x,y,z)=(%g,%g,%g)\n"
 ,
-		   double(x), double(y), double(z));		/*NOTREACHED*/
+		   double(x), double(y), double(z));
+	return NULL;
 }
 
 //******************************************************************************
@@ -3230,7 +3237,8 @@ else	error_exit(PANIC_EXIT,
 		   xe.ipar_is_in_min_ipar_corner(x_ipar),
 		   xe.ipar_is_in_max_ipar_corner(x_ipar),
 		   xe.ipar_is_in_corner(x_ipar),
-		   xe.ipar_is_in_noncorner(x_ipar));		/*NOTREACHED*/
+		   xe.ipar_is_in_noncorner(x_ipar));
+	return xe;
 }
 
 //******************************************************************************

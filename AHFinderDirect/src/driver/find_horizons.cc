@@ -1678,6 +1678,11 @@ if (state.method == method__find_horizons && !calibration_search)
 	  }
 	}
 
+// Invalid initial guesses are local search failures, not evolution failures.
+// Temporarily suppress only the affected horizon and restore its configured
+// search flag after this finder invocation.
+std::vector<bool> rejected_initial_guess(N_horizons + 1, false);
+
 // Set the initial guess for every horizon this process may own.  In dynamic
 // mode all active processes hold replicated full state; in static mode retain
 // the original per-process horizon sequence.
@@ -1721,10 +1726,20 @@ if (state.method == method__find_horizons && !calibration_search)
                            set_initial_guess_parameters(AH_data, hn, 
                                                         ps.origin_x(), ps.origin_y(), ps.origin_z());
                         }
-        		setup_initial_guess(ps,
-        		          	    AH_data.initial_guess_info,
-        				    IO_info,
-        				    hn, N_horizons, verbose_info);
+			const bool initial_guess_ok = setup_initial_guess(
+			    ps, AH_data.initial_guess_info, IO_info, hn, N_horizons,
+			    verbose_info);
+			if (!initial_guess_ok) {
+			  CCTK_VInfo(CCTK_THORNSTRING,
+			             "AHFinderDirect warning: initial guess for horizon %d "
+			             "is invalid; skipping this horizon search without "
+			             "stopping the evolution",
+			             hn);
+			  AH_data.found_flag = false;
+			  AH_data.search_flag = false;
+			  rejected_initial_guess[hn] = true;
+			  continue;
+			}
                 if (cctk_iteration == 0 && my_proc == 0) {
                   jtutil::norm<fp> h_norms;
                   ps.ghosted_gridfn_norms(gfns::gfn__h, h_norms);
@@ -1871,13 +1886,17 @@ case method__find_horizons:
 	  }
 
 default:
-	CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-"\n"
-"   find_horizons(): unknown method=(int)%d!\n"
-"                    (this should never happen!)"
-		   ,
-		   int(state.method));				/*NOTREACHED*/
-	}
+	CCTK_VInfo(CCTK_THORNSTRING,
+	           "AHFinderDirect warning: unknown operation method %d; "
+	           "skipping this diagnostic invocation",
+	           int(state.method));
+	break;
+			}
+
+for (int hn = 1; hn <= N_horizons; ++hn)
+  if (rejected_initial_guess[hn] && state.AH_data_array != NULL &&
+      state.AH_data_array[hn] != NULL)
+     state.AH_data_array[hn]->search_flag = true;
 
 if (state.timer_handle >= 0)
    then {

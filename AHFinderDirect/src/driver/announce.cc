@@ -64,13 +64,20 @@ fp restore_hierarchy_mass(const int hn, const CCTK_REAL puncture_mass[],
                           std::vector<int>& visit_state)
 {
   if (hn < 1 || hn >= int(visit_state.size()))
-    CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-               "Invalid horizon number %d while restoring merger masses", hn);
+    {
+      CCTK_VInfo(CCTK_THORNSTRING,
+                 "AHFinderDirect warning: ignoring invalid horizon %d while "
+                 "restoring merger masses", hn);
+      return 0.0;
+    }
 
   if (visit_state[hn] == 1)
-    CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-               "Cyclic parent hierarchy while restoring mass for horizon %d",
-               hn);
+    {
+      CCTK_VInfo(CCTK_THORNSTRING,
+                 "AHFinderDirect warning: breaking cyclic parent hierarchy "
+                 "at horizon %d", hn);
+      return 0.0;
+    }
   if (visit_state[hn] == 2)
     return state.AH_data_array[hn]->mass;
 
@@ -80,15 +87,20 @@ fp restore_hierarchy_mass(const int hn, const CCTK_REAL puncture_mass[],
     horizon.mass = 0.0;
   } else if (horizon.status == horizon_status__individual) {
     if (hn > npunctures)
-      CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-                 "Individual horizon %d has no corresponding puncture mass "
-                 "(BHClusterX::npunctures=%d)", hn, npunctures);
-    horizon.mass = puncture_mass[hn - 1];
+      {
+        CCTK_VInfo(CCTK_THORNSTRING,
+                   "AHFinderDirect warning: individual horizon %d has no "
+                   "corresponding puncture mass; setting its mass to zero",
+                   hn);
+        horizon.mass = 0.0;
+      }
+    else
+      horizon.mass = puncture_mass[hn - 1];
   } else {
     if (horizon.parent_horizons.empty())
-      CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-                 "Dynamic horizon %d has no parents while restoring its "
-                 "puncture mass", hn);
+      CCTK_VInfo(CCTK_THORNSTRING,
+                 "AHFinderDirect warning: dynamic horizon %d has no parents "
+                 "while restoring its mass", hn);
     fp total_mass = 0.0;
     for (std::vector<int>::const_iterator parent_hn =
              horizon.parent_horizons.begin();
@@ -96,9 +108,13 @@ fp restore_hierarchy_mass(const int hn, const CCTK_REAL puncture_mass[],
       total_mass += restore_hierarchy_mass(*parent_hn, puncture_mass,
                                            npunctures, visit_state);
     if (!isfinite(total_mass) || total_mass <= 0.0)
-      CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-                 "Dynamic horizon %d has invalid restored puncture mass %g",
-                 hn, double(total_mass));
+      {
+        CCTK_VInfo(CCTK_THORNSTRING,
+                   "AHFinderDirect warning: dynamic horizon %d has invalid "
+                   "restored mass %g; setting it to zero",
+                   hn, double(total_mass));
+        total_mass = 0.0;
+      }
     horizon.mass = total_mass;
   }
   visit_state[hn] = 2;
@@ -139,13 +155,12 @@ if (hn == 0)
    then return;						// *** NO-OP RETURN ***
 
 if (! ((hn >= 1) && (hn <= N_horizons)) )
-   then CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-"\n"
-"   AHFinderDirect_announce():\n"
-"        invalid horizon number %d to announce\n"
-"        (valid range is [1,N_horizons=%d])!\n"
-		   ,
-		   hn, int(N_horizons));			/*NOTREACHED*/
+	   then {
+		CCTK_VInfo(CCTK_THORNSTRING,
+		           "AHFinderDirect warning: cannot announce invalid horizon "
+		           "number %d (valid range 1:%d)", hn, int(N_horizons));
+		return;
+		}
 
 if (state.AH_data_array == NULL || state.AH_data_array[hn] == NULL)
    then {
@@ -200,14 +215,15 @@ for (int hn = 1; hn <= N_horizons; ++ hn)
     then continue;
 
   if (sn < 0 || sn >= nsurfaces)
-    then CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-"\n"
-"   AHFinderDirect_store():\n"
-"        invalid surface number %d for horizon number %d\n"
-"        (valid range is [0,nsurfaces-1=%d])!\n"
-		   ,
-		   sn, hn,
-                   int(nsurfaces-1));			/*NOTREACHED*/
+	    then {
+		CCTK_VInfo(CCTK_THORNSTRING,
+		           "AHFinderDirect warning: skipping invalid spherical "
+		           "surface %d for horizon %d", sn, hn);
+		continue;
+		}
+
+  if (state.AH_data_array == NULL || state.AH_data_array[hn] == NULL)
+    continue;
   
   const struct AH_data& AH_data = *state.AH_data_array[hn];
   const struct BH_diagnostics& BH_diagnostics = AH_data.BH_diagnostics;
@@ -278,12 +294,16 @@ for (int candidate_hn = 1; candidate_hn <= N_horizons; ++candidate_hn)
      then continue;
 
   if (candidate.parent_horizons.size() < 2)
-     then CCTK_VWarn(
-              FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-              "Recovered candidate horizon %d has fewer than two parents",
-              candidate_hn);
+	     then {
+		CCTK_VInfo(CCTK_THORNSTRING,
+		           "AHFinderDirect warning: discarding recovered candidate "
+		           "horizon %d with fewer than two parents", candidate_hn);
+		reset_candidate_slot(CCTK_PASS_CTOC, candidate_hn);
+		continue;
+		}
 
   fp total_mass = 0.0;
+  bool parents_are_valid = true;
   for (std::vector<int>::const_iterator parent_hn =
            candidate.parent_horizons.begin();
        parent_hn != candidate.parent_horizons.end(); ++parent_hn)
@@ -292,17 +312,29 @@ for (int candidate_hn = 1; candidate_hn <= N_horizons; ++candidate_hn)
     if (!parent.has_been_found ||
         (parent.status != horizon_status__individual &&
          parent.status != horizon_status__confirmed))
-       then CCTK_VWarn(
-                FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-                "Recovered candidate horizon %d has ineligible parent %d",
-                candidate_hn, *parent_hn);
+	       then {
+		CCTK_VInfo(CCTK_THORNSTRING,
+		           "AHFinderDirect warning: recovered candidate horizon %d "
+		           "has ineligible parent %d; discarding candidate",
+		           candidate_hn, *parent_hn);
+		parents_are_valid = false;
+		break;
+		}
     total_mass += parent.mass;
     }
+  if (!parents_are_valid) {
+    reset_candidate_slot(CCTK_PASS_CTOC, candidate_hn);
+    continue;
+  }
   if (!isfinite(total_mass) || total_mass <= 0.0)
-     then CCTK_VWarn(
-              FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-              "Recovered candidate horizon %d has invalid parent mass sum %g",
-              candidate_hn, double(total_mass));
+	     then {
+		CCTK_VInfo(CCTK_THORNSTRING,
+		           "AHFinderDirect warning: recovered candidate horizon %d "
+		           "has invalid parent mass sum %g; discarding candidate",
+		           candidate_hn, double(total_mass));
+		reset_candidate_slot(CCTK_PASS_CTOC, candidate_hn);
+		continue;
+		}
 
   fp center_x = 0.0;
   fp center_y = 0.0;
@@ -356,19 +388,27 @@ for (int candidate_hn = 1; candidate_hn <= N_horizons; ++candidate_hn)
 	center_y = 0.5 * (min_y + max_y);
 	center_z = 0.5 * (min_z + max_z);
 	}
-  else CCTK_VWarn(
-           FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-           "Recovered candidate horizon %d has invalid discovery method %d",
-           candidate_hn, int(candidate.candidate_method));
+	  else {
+	    CCTK_VInfo(CCTK_THORNSTRING,
+	               "AHFinderDirect warning: recovered candidate horizon %d "
+	               "has invalid discovery method %d; discarding candidate",
+	               candidate_hn, int(candidate.candidate_method));
+	    reset_candidate_slot(CCTK_PASS_CTOC, candidate_hn);
+	    continue;
+	  }
 
   const fp candidate_radius = merger_pre_factor * total_mass;
   if (!isfinite(center_x) || !isfinite(center_y) ||
       !isfinite(center_z) || !isfinite(candidate_radius) ||
       candidate_radius <= 0.0)
-     then CCTK_VWarn(
-              FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-              "Could not reconstruct initial sphere for candidate horizon %d",
-              candidate_hn);
+	     then {
+		CCTK_VInfo(CCTK_THORNSTRING,
+		           "AHFinderDirect warning: could not reconstruct initial "
+		           "sphere for candidate horizon %d; discarding candidate",
+		           candidate_hn);
+		reset_candidate_slot(CCTK_PASS_CTOC, candidate_hn);
+		continue;
+		}
 
   patch_system& ps = *candidate.ps_ptr;
   ps.origin_x(center_x);
@@ -403,9 +443,14 @@ for (int hn = 1; hn <= N_horizons; ++hn) {
   if (sn == -1)
     continue;
   if (sn < 0 || sn >= nsurfaces)
-    CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-               "AHFinderDirect_restore_recovered_surfaces(): invalid surface "
-               "number %d for horizon number %d", sn, hn);
+	    {
+	      CCTK_VInfo(CCTK_THORNSTRING,
+	                 "AHFinderDirect warning: not restoring invalid spherical "
+	                 "surface %d for horizon %d", sn, hn);
+	      continue;
+	    }
+  if (state.AH_data_array == NULL || state.AH_data_array[hn] == NULL)
+    continue;
   const struct BH_diagnostics& diagnostics =
       state.AH_data_array[hn]->BH_diagnostics;
   diagnostics.store(cctkGH, hn, sn, true);

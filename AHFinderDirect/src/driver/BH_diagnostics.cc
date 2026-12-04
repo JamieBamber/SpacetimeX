@@ -294,11 +294,12 @@ case patch_system::patch_system__plus_xyz_octant_rotating:
 	min_z = REFLECT(ps.origin_z(), max_z);
 	break;
 default:
-	error_exit(PANIC_EXIT,
-"***** BH_diagnostics::compute(): unknown patch system type()=(int)%d!\n"
-"                                 (this should never happen!)\n",
-		   int(ps.type()));				/*NOTREACHED*/
-	}
+		CCTK_VInfo(CCTK_THORNSTRING,
+		           "AHFinderDirect warning: cannot compute diagnostics for "
+		           "unknown patch-system type %d; skipping diagnostics",
+		           int(ps.type()));
+		return;
+		}
 
 
 //
@@ -492,14 +493,13 @@ const char* directory = IO_info.BH_diagnostics_directory;
 const int status = CCTK_CreateDirectory(IO_info.default_directory_permission,
 					directory);
 if (status < 0)
-   then CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-"\n"
-"   BH_diagnostics::setup_output_file():\n"
-"        error %d trying to create output directory\n"
-"        \"%s\"!"
-		   ,
-		   status,
-		   directory);					/*NOTREACHED*/
+	   then {
+		CCTK_VInfo(CCTK_THORNSTRING,
+		           "AHFinderDirect warning: cannot create BH diagnostics "
+		           "directory \"%s\" (status %d); disabling this output",
+		           directory, status);
+		return NULL;
+		}
 
 snprintf(file_name_buffer, IO_info::file_name_buffer_size,
 	 "%s/%s.ah%d.%s",
@@ -514,13 +514,13 @@ else
 
 FILE *fileptr = fopen(file_name_buffer, openMode);
 if (fileptr == NULL)
-   then CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-"\n"
-"   BH_diagnostics::setup_output_file():\n"
-"        can't open BH-diagnostics output file\n"
-"        \"%s\"!"
-		   ,
-		   file_name_buffer);				/*NOTREACHED*/
+	   then {
+		CCTK_VInfo(CCTK_THORNSTRING,
+		           "AHFinderDirect warning: cannot open BH diagnostics "
+		           "file \"%s\"; disabling this output",
+		           file_name_buffer);
+		return NULL;
+		}
 
 fprintf(fileptr, "# apparent horizon %d/%d\n", hn, N_horizons);
 fprintf(fileptr, "#\n");
@@ -972,13 +972,15 @@ void BH_diagnostics::load(CCTK_ARGUMENTS,
   AH_data.really_initial_find_flag = ah_really_initial_find_flag[horizon_number-1];
   AH_data.search_flag              = ah_search_flag             [horizon_number-1];
   AH_data.found_flag               = ah_found_flag              [horizon_number-1];
-  const CCTK_INT saved_status = checkpoint_status;
+  CCTK_INT saved_status = checkpoint_status;
   if (saved_status < horizon_status__unused ||
       saved_status > horizon_status__confirmed)
   {
-    CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-               "Invalid checkpointed lifecycle status %d for horizon %d",
+    CCTK_VInfo(CCTK_THORNSTRING,
+               "AHFinderDirect warning: invalid checkpointed lifecycle "
+               "status %d for horizon %d; resetting it to unused",
                int(saved_status), horizon_number);
+    saved_status = horizon_status__unused;
   }
   AH_data.status = static_cast<enum horizon_status>(saved_status);
   AH_data.has_been_found = ah_has_been_found[horizon_number-1] != 0;
@@ -993,14 +995,15 @@ void BH_diagnostics::load(CCTK_ARGUMENTS,
       ah_candidate_failed_searches[horizon_number-1];
   AH_data.candidate_inactive_checks =
       ah_candidate_inactive_checks[horizon_number-1];
-  const CCTK_INT saved_candidate_method =
+  CCTK_INT saved_candidate_method =
       ah_candidate_discovery_method[horizon_number-1];
   if (saved_candidate_method < candidate_discovery_method__none ||
       saved_candidate_method > candidate_discovery_method__method2) {
-    CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-               "Invalid checkpointed candidate discovery method %d for "
-               "horizon %d",
+    CCTK_VInfo(CCTK_THORNSTRING,
+               "AHFinderDirect warning: invalid checkpointed candidate "
+               "discovery method %d for horizon %d; resetting it",
                int(saved_candidate_method), horizon_number);
+    saved_candidate_method = candidate_discovery_method__none;
   }
   AH_data.candidate_method =
       static_cast<enum candidate_discovery_method>(saved_candidate_method);
@@ -1011,25 +1014,31 @@ void BH_diagnostics::load(CCTK_ARGUMENTS,
       AH_data.status == horizon_status__confirmed;
   if (merger_horizon !=
       (AH_data.candidate_method != candidate_discovery_method__none)) {
-    CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-               "Inconsistent checkpointed lifecycle status %d and candidate "
-               "discovery method %d for horizon %d",
-               int(AH_data.status), int(AH_data.candidate_method),
+    CCTK_VInfo(CCTK_THORNSTRING,
+               "AHFinderDirect warning: inconsistent checkpointed lifecycle "
+               "metadata for horizon %d; resetting it to unused",
                horizon_number);
+    AH_data.status = horizon_status__unused;
+    AH_data.candidate_method = candidate_discovery_method__none;
+    AH_data.has_been_found = false;
+    AH_data.found_flag = false;
   }
   if (AH_data.merger_event_written &&
       AH_data.status != horizon_status__confirmed) {
-    CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-               "Checkpoint says a merger event was written for non-confirmed "
-               "horizon %d with lifecycle status %d",
-               horizon_number, int(AH_data.status));
+    CCTK_VInfo(CCTK_THORNSTRING,
+               "AHFinderDirect warning: ignoring invalid checkpointed merger "
+               "event flag for horizon %d",
+               horizon_number);
+    AH_data.merger_event_written = false;
   }
-  const CCTK_INT parent_count =
+  CCTK_INT parent_count =
       ah_candidate_parent_count[horizon_number-1];
   if (parent_count < 0 || parent_count > N_horizons) {
-    CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-               "Invalid checkpointed parent count %d for horizon %d",
+    CCTK_VInfo(CCTK_THORNSTRING,
+               "AHFinderDirect warning: invalid checkpointed parent count %d "
+               "for horizon %d; discarding parent metadata",
                int(parent_count), horizon_number);
+    parent_count = 0;
   }
   AH_data.parent_horizons.clear();
   for (int parent = 0; parent < parent_count; ++parent) {
@@ -1037,9 +1046,11 @@ void BH_diagnostics::load(CCTK_ARGUMENTS,
         ah_candidate_parent[parent + N_horizons * (horizon_number-1)];
     if (parent_hn < 1 || parent_hn > N_horizons ||
         parent_hn == horizon_number) {
-      CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-                 "Invalid checkpointed parent %d for horizon %d",
+      CCTK_VInfo(CCTK_THORNSTRING,
+                 "AHFinderDirect warning: ignoring invalid checkpointed "
+                 "parent %d for horizon %d",
                  int(parent_hn), horizon_number);
+      continue;
     }
     AH_data.parent_horizons.push_back(parent_hn);
   }

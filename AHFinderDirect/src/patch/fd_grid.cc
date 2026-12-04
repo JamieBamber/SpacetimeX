@@ -60,8 +60,9 @@ switch	(m)
 #endif
 default:
 	error_exit(ERROR_EXIT,
-"***** fd_grid::dx_coeff(): m=%d is outside order=%d molecule radius=%d\n",
-		   m, FINITE_DIFF_ORDER, FD_GRID__MOL_RADIUS);	/*NOTREACHED*/
+	"***** fd_grid::dx_coeff(): m=%d is outside order=%d molecule radius=%d\n",
+			   m, FINITE_DIFF_ORDER, FD_GRID__MOL_RADIUS);	/*NOTREACHED*/
+	return 0.0;
 	}
 }
 
@@ -95,8 +96,9 @@ switch	(m)
 #endif
 default:
 	error_exit(ERROR_EXIT,
-"***** fd_grid::dxx_coeff(): m=%d is outside order=%d molecule radius=%d\n",
-		   m, FINITE_DIFF_ORDER, FD_GRID__MOL_RADIUS);	/*NOTREACHED*/
+	"***** fd_grid::dxx_coeff(): m=%d is outside order=%d molecule radius=%d\n",
+			   m, FINITE_DIFF_ORDER, FD_GRID__MOL_RADIUS);	/*NOTREACHED*/
+	return 0.0;
 	}
 }
 

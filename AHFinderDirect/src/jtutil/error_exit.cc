@@ -50,6 +50,14 @@
 //
 namespace jtutil
 	  {
+namespace {
+bool failure_state_flag = false;
+}
+
+void clear_failure_state() { failure_state_flag = false; }
+void note_failure_state() { failure_state_flag = true; }
+bool failure_state_occurred() { return failure_state_flag; }
+
 extern "C"
 /*VARARGS*/
 int error_exit(int msg_level, const char *format, ...)
@@ -70,15 +78,11 @@ if ((len > 0) && (buffer[len-1] == '\n'))
    then buffer[len-1] = '\0';
 
 #ifdef STANDALONE_TEST
-  fprintf(stderr, "%s\n", buffer);
-  if (msg_level == PANIC_EXIT)
-     then abort();
-     else exit(msg_level);
+  fprintf(stderr, "AHFinderDirect warning: %s\n", buffer);
 #else
-  CCTK_VWarn(0, __LINE__, __FILE__, CCTK_THORNSTRING, "%s", buffer);
+  CCTK_INFO(buffer);
 #endif
-
-// if we got here, evidently  msg_level  wasn't drastic enough
-abort();							/*NOTREACHED*/
+note_failure_state();
+return 0;
 }
 	  }	// namespace jtutil::

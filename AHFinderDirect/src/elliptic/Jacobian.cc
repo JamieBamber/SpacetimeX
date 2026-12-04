@@ -58,7 +58,7 @@ if	(STRING_EQUAL(Jacobian_store_solve_method_string,
 		      "dense matrix/LAPACK"))
    then {
   #ifdef HAVE_DENSE_JACOBIAN__LAPACK
-	return Jacobian__dense_matrix__LAPACK;
+	return static_cast<Jacobian_store_solve_method>(0);
   #endif
 	}
 
@@ -81,7 +81,8 @@ else if (STRING_EQUAL(Jacobian_store_solve_method_string,
 else	error_exit(ERROR_EXIT,
 "decode_Jacobian_store_solve_method():\n"
 "        unknown Jacobian_store_solve_method_string=\"%s\"!\n",
-		   Jacobian_store_solve_method_string);		/*NOTREACHED*/
+	   Jacobian_store_solve_method_string);
+	return static_cast<Jacobian_store_solve_method>(0);
 
 // fall through to here ==> we recognize the matrix store_solve_method,
 //                          but it's not configured
@@ -92,7 +93,8 @@ error_exit(ERROR_EXIT,
 "        is not configured in this binary; see \"src/include/config.hh\"\n"
 "        for details on what methods are configured and how to change this\n"
 	   ,
-	   Jacobian_store_solve_method_string);			/*NOTREACHED*/
+	   Jacobian_store_solve_method_string);
+	return static_cast<Jacobian_store_solve_method>(0);
 }
 
 //******************************************************************************
@@ -130,7 +132,8 @@ switch	(Jac_method)
   default:
 	error_exit(ERROR_EXIT,
 		   "new_Jacobian(): unknown method=(int)%d!\n",
-		   int(Jac_method));				/*NOTREACHED*/
+		   int(Jac_method));
+	return NULL;
 	}
 }
 

@@ -58,10 +58,10 @@ namespace jtutil
 #endif
 
 /*
- * Low-level code in this thorn is done with  error_exit() .  In this
- * this thorn it's a wrapper around  CCTK_VWarn(msg_level, ...) .  It's
- * declared to return  int  so it may be easily used in conditional
- * expressions like
+ * Low-level code in this thorn uses error_exit() to report a recoverable
+ * horizon-search failure. It records a sticky failure and returns 0; the
+ * Newton driver converts that local state into a collective decision before
+ * using any result. It remains declared int for legacy conditional uses.
  *	foo = bar_ok ? baz(bar) : error_exit(...);
  */
 #ifdef __cplusplus
@@ -69,10 +69,13 @@ namespace jtutil
 #endif
 int error_exit(int msg_level, const char *format, ...)
   #ifdef __GNUC__
-  __attribute__ ((noreturn))
   __attribute__ ((format(printf,2,3)))
   #endif
 ;
+
+void clear_failure_state();
+void note_failure_state();
+bool failure_state_occurred();
 
 /*
  * error_exit() uses the following  msg_level  codes:

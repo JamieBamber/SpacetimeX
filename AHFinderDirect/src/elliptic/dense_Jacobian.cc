@@ -258,7 +258,8 @@ if (info < 0)
 "        error return (bad argument) info=%d from [sd]gesv() LAPACK routine!"
 		   ,
 		   rhs_gfn, x_gfn,
-		   int(info));					/*NOTREACHED*/
+		   int(info));
+	return 0.0;
 
 if (info > 0)
    then return 0.0;					// *** ERROR RETURN ***

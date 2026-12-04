@@ -99,7 +99,8 @@ if (status < 0)
 "        error status=%d\n"
 ,
 		   interp_par_table_handle_in,
-		   status);					/*NOTREACHED*/
+			   status);
+	return;
 
 //
 // set up the gridfn array stride in the parameter table
@@ -119,7 +120,8 @@ if (status < 0)
 "        can't set gridfn stride in interpolator parmameter table!\n"
 "        error status=%d\n"
 ,
-		   status);					/*NOTREACHED*/
+		   status);
+	return;
 
 //
 // set up the gridfn type codes for the interpolator
@@ -234,7 +236,8 @@ const CCTK_INT *gridfn_type_codes_ptr
 "        my_patch()=\"%s\" my_edge()=\"%s\"\n"
 ,
 			   status, iperp, min_iperp(), max_iperp(),
-			   my_patch().name(), my_edge().name()); /*NOTREACHED*/
+			   my_patch().name(), my_edge().name());
+		return;
 	}
 }
 
@@ -290,7 +293,8 @@ if ((status1 < 0) || (status2 < 0) || (status3 < 0))
 "        from interpolator parmameter table!\n"
 "        error status1=%d status2=%d status3=%d\n"
 ,
-		   status1, status2, status3);			/*NOTREACHED*/
+			   status1, status2, status3);
+	return;
 
 //
 // verify that we grok the Jacobian sparsity pattern
@@ -308,7 +312,8 @@ if ( MSS_is_fn_of_interp_coords || MSS_is_fn_of_input_array_values
 ,
 		   int(MSS_is_fn_of_interp_coords),
 		   int(MSS_is_fn_of_input_array_values),
-		   int(Jacobian_is_fn_of_input_array_values));	/*NOTREACHED*/
+		   int(Jacobian_is_fn_of_input_array_values));
+	return;
 }
 
 //******************************************************************************
@@ -340,7 +345,8 @@ if ((status1 < 0) || (status2 < 0))
 "        in interpolator parmameter table!\n"
 "        error status1=%d status2=%d\n"
 ,
-		   status1, status2);				/*NOTREACHED*/
+			   status1, status2);
+	return;
 
 //
 // query the interpolator
@@ -365,7 +371,8 @@ if ((status1 < 0) || (status2 < 0))
 "        from interpolator parmameter table!\n"
 "        error status1=%d status2=%d\n"
 ,
-		   status1, status2);				/*NOTREACHED*/
+		   status1, status2);
+	return;
 min_ipar_m = molecule_min_m;
 max_ipar_m = molecule_max_m;
 
@@ -384,7 +391,8 @@ if ((status1 < 0) || (status2 < 0))
 "        from interpolator parmameter table!\n"
 "        error status1=%d status2=%d\n"
 ,
-		   status1, status2);				/*NOTREACHED*/
+		   status1, status2);
+	return;
 }
 
 //******************************************************************************
@@ -422,7 +430,8 @@ int status;
 "        error status=%d\n"
 ,
 			   iperp, min_iperp(), max_iperp(),
-			   status);				/*NOTREACHED*/
+			   status);
+		return;
 
 	// query the interpolator to get the molecule positions
 	// for all parindex at this iperp; the interpolator will
@@ -458,7 +467,8 @@ if (jtutil::how_many_in_range(min_iperp(), max_iperp()) > 0)
 "        from interpolator parmameter table!\n"
 "        error status=%d\n"
 ,
-			   status);				/*NOTREACHED*/
+			   status);
+		return;
 	}
 }
 
@@ -516,7 +526,8 @@ if ((status1 < 0) || (status2 < 0))
 "        can't set Jacobian stride info in interpolator parmameter table!\n"
 "        error status1=%d status2=%d\n"
 ,
-		   status1, status2);			/*NOTREACHED*/
+		   status1, status2);
+	return;
 
 
 //
@@ -543,7 +554,8 @@ if ((status1 < 0) || (status2 < 0))
 "        error status=%d at iperp=%d of [%d,%d]!\n"
 ,
 			   status, iperp, min_iperp(), max_iperp());
-								/*NOTREACHED*/
+										/* failure is propagated by the sticky status */
+			return;
 
 	//
 	// query the interpolator to get the Jacobian for this iperp
@@ -570,7 +582,8 @@ if ((status < 0) || (status1 < 0) || (status2 < 0))
 "        from interpolator parmameter table!\n"
 "        error status=%d status1=%d status2=%d\n"
 ,
-		   status, status1, status2);			/*NOTREACHED*/
+		   status, status1, status2);
+	return;
 }
 
 //******************************************************************************
@@ -651,7 +664,8 @@ if (status < 0)
 "        error return %d from interpolator query at iperp=%d of [%d,%d]!\n"
 ,
 		   function_name,
-		   status, iperp, min_iperp(), max_iperp());	/*NOTREACHED*/
+		   status, iperp, min_iperp(), max_iperp());
+	return status;
 
 return status;
 }

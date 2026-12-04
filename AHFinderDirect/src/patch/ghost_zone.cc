@@ -60,13 +60,13 @@ namespace AHFinderDirect
 const symmetry_ghost_zone& ghost_zone::cast_to_symmetry_ghost_zone()
 	const
 {
-assert( is_symmetry() );
+	if (!is_symmetry()) jtutil::note_failure_state();
 return static_cast<const symmetry_ghost_zone &>(*this);
 }
 
 symmetry_ghost_zone& ghost_zone::cast_to_symmetry_ghost_zone()
 {
-assert( is_symmetry() );
+	if (!is_symmetry()) jtutil::note_failure_state();
 return static_cast<symmetry_ghost_zone &>(*this);
 }
 
@@ -75,13 +75,13 @@ return static_cast<symmetry_ghost_zone &>(*this);
 const interpatch_ghost_zone& ghost_zone::cast_to_interpatch_ghost_zone()
 	const
 {
-assert( is_interpatch() );
+	if (!is_interpatch()) jtutil::note_failure_state();
 return static_cast<const interpatch_ghost_zone &>(*this);
 }
 
 interpatch_ghost_zone& ghost_zone::cast_to_interpatch_ghost_zone()
 {
-assert( is_interpatch() );
+	if (!is_interpatch()) jtutil::note_failure_state();
 return static_cast<interpatch_ghost_zone &>(*this);
 }
 
@@ -533,14 +533,11 @@ other_patch_interp_ = new patch_interp(other_edge(),
 //
 void interpatch_ghost_zone::assert_fully_setup() const
 {
-assert(other_patch_interp_ != NULL);
-assert(other_patch() == other_patch_interp_->my_patch());
-assert( other_patch()
-	.ghost_zone_on_edge(other_edge())
-	.is_interpatch() );
-assert( my_patch() == other_patch()
-		      .ghost_zone_on_edge(other_edge())
-		      .other_patch() );
+if (other_patch_interp_ == NULL
+    || other_patch() != other_patch_interp_->my_patch()
+    || !other_patch().ghost_zone_on_edge(other_edge()).is_interpatch()
+    || my_patch() != other_patch().ghost_zone_on_edge(other_edge()).other_patch())
+  jtutil::note_failure_state();
 }
 
 //******************************************************************************
@@ -620,7 +617,10 @@ if (! (want_corners && want_noncorner))
 ,
 		   want_corners, want_noncorner);		/*NOTREACHED*/
 
-assert(other_patch_interp_ != NULL);
+if (other_patch_interp_ == NULL) {
+  jtutil::note_failure_state();
+  return;
+}
 other_patch_interp_->verify_Jacobian_sparsity_pattern_ok();
 
 other_patch_interp_->molecule_minmax_ipar_m(Jacobian_min_y_ipar_m_,

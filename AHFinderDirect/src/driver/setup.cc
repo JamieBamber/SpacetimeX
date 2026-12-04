@@ -405,8 +405,15 @@ bool initialize_candidate_slot(
 
   // Both full and skeletal patch systems store the ghosted h grid function.
   // Initialize every process so checkpoint data agree before the first solve.
-  setup_initial_guess(ps, candidate.initial_guess_info, state.IO_info,
-                      candidate_hn, N_horizons, state.verbose_info);
+  if (!setup_initial_guess(ps, candidate.initial_guess_info, state.IO_info,
+                           candidate_hn, N_horizons, state.verbose_info)) {
+    CCTK_VInfo(CCTK_THORNSTRING,
+               "AHFinderDirect warning: rejecting candidate horizon %d "
+               "because its initial surface is invalid",
+               candidate_hn);
+    reset_candidate_slot(CCTK_PASS_CTOC, candidate_hn);
+    return false;
+  }
 
   const int n = candidate_hn - 1;
   ah_centroid_x[n] = 0.0;

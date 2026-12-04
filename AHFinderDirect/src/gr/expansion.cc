@@ -197,12 +197,10 @@ enum expansion_status
 	    jtutil::norm<fp>* mean_curvature_Theta_norms_ptr /* = NULL */)
 {
 const bool active_flag = (ps_ptr != NULL);
-// DriverInterpolate is a collective operation in CarpetX.  In particular,
-// all ranks must enter the same interpolation call even when only one rank
-// owns the horizon currently being evaluated.  Keep a local status rather
-// than returning before that collective, and use a null patch system below
-// to make an invalid local surface take the established zero-point dummy
-// path through the interpolator.
+// DriverInterpolate is collective in CarpetX.  Surface validation must
+// therefore be collective too: a bad radius on one rank must make every rank
+// use the zero-point dummy path, otherwise another rank can still submit the
+// invalid surface and hit CarpetX's stencil assertions.
 enum expansion_status local_status = expansion_success;
 patch_system* interpolation_ps_ptr = ps_ptr;
 if (print_msg_flag)
@@ -210,29 +208,31 @@ if (print_msg_flag)
 		   "   %sexpansion",
 		   active_flag ? "" : "dummy ");
 
-if (active_flag && local_status == expansion_success)
+bool local_surface_valid = true;
+if (active_flag)
+   then local_surface_valid = h_is_finite(*ps_ptr, error_info, initial_flag,
+                                          max_allowable_radius, print_msg_flag);
+int local_surface_invalid = local_surface_valid ? 0 : 1;
+int global_surface_invalid = 0;
+MPI_Allreduce(&local_surface_invalid, &global_surface_invalid, 1, MPI_INT,
+              MPI_MAX, MPI_COMM_WORLD);
+
+if (global_surface_invalid != 0)
+   then {
+	local_status = expansion_failure__surface_nonfinite;
+	interpolation_ps_ptr = NULL;
+	}
+else if (active_flag)
    then {
 	//
 	// normal computation
 	//
 
-	// Validate the nominal surface before interpatch interpolation.  Do not
-	// feed NaNs, non-positive radii, or points beyond the configured
-	// per-horizon limit into the interpolation machinery.
-	if (!h_is_finite(*ps_ptr, error_info, initial_flag,
-	                 max_allowable_radius, print_msg_flag))
-	   then {
-		local_status = expansion_failure__surface_nonfinite;
-		interpolation_ps_ptr = NULL;
-		}
-
 	// fill in values of all ghosted gridfns in ghost zones
-	if (local_status == expansion_success)
-	   then ps_ptr->synchronize();
+	ps_ptr->synchronize();
 
 	// set up xyz positions of grid points
-	if (local_status == expansion_success)
-	   then setup_xyz_posns(*ps_ptr, print_msg_flag);
+	setup_xyz_posns(*ps_ptr, print_msg_flag);
 	}
 
 // compute the "geometry" g_ij, K_ij, and partial_k g_ij
@@ -751,6 +751,7 @@ if (par_table_setup && (psi_flag == par_table_psi_flag))
 "        Util_TableSetInt() status=%d\n"
 			   ,
 			   status);				/*NOTREACHED*/
+	return expansion_failure__invalid_configuration;
 
 	status = Util_TableSetIntArray(gi.param_table_handle,
 				       N_output_arrays_use, operand_indices,
@@ -762,6 +763,7 @@ if (par_table_setup && (psi_flag == par_table_psi_flag))
 "        Util_TableSetIntArray() status=%d\n"
 			   ,
 			   status);				/*NOTREACHED*/
+	return expansion_failure__invalid_configuration;
 
 	status = Util_TableSetIntArray(gi.param_table_handle,
 				       N_output_arrays_use, operation_codes,
@@ -773,6 +775,7 @@ if (par_table_setup && (psi_flag == par_table_psi_flag))
 "        Util_TableSetIntArray() status=%d\n"
 			   ,
 			   status);				/*NOTREACHED*/
+	return expansion_failure__invalid_configuration;
 
 	par_table_setup = true;
 	par_table_psi_flag = psi_flag;
@@ -931,7 +934,8 @@ else	error_exit(ERROR_EXIT,
 "        error return %d trying to get local interpolator status\n"
 "        from parameter table!  (CCTK_InterpGridArrays() status=%d)\n"
 		   ,
-		   table_status, status);		/*NOTREACHED*/
+		   table_status, status);
+	return expansion_failure__invalid_configuration;
 
 
 //
@@ -968,7 +972,8 @@ else if (status == CCTK_ERROR_INTERP_GHOST_SIZE_TOO_SMALL)
 else if (status < 0)
    then error_exit(ERROR_EXIT,
 "***** interpolate_geometry(): error return %d from interpolator!\n",
-		   status);					/*NOTREACHED*/
+	   status);
+	return expansion_failure__invalid_configuration;
 
 //
 // ***** check the interpolated excision mask *****

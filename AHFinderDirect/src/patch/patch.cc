@@ -268,7 +268,8 @@ else	error_exit(ERROR_EXIT,
 "***** patch::decode_integration_method():\n"
 "        unknown method_string=\"%s\"!\n"
 ,
-		   method_string);				/*NOTREACHED*/
+			   method_string);				/*NOTREACHED*/
+	return integration_method__automatic_choice;
 }
 
 //******************************************************************************
@@ -451,7 +452,8 @@ else	error_exit(ERROR_EXIT,
 "***** z_patch::plane_arc_length(): %s patch, plane=\"%s\", but\n"
 "                                   this patch doesn't contain that plane!\n"
 ,
-		   name(), plane);				/*NOTREACHED*/
+			   name(), plane);				/*NOTREACHED*/
+	return 0.0;
 }
 
 //******************************************************************************
@@ -492,7 +494,8 @@ else	error_exit(ERROR_EXIT,
 "***** x_patch::plane_arc_length(): %s patch, plane=\"%s\", but\n"
 "                                   this patch doesn't contain that plane!\n"
 ,
-		   name(), plane);				/*NOTREACHED*/
+			   name(), plane);				/*NOTREACHED*/
+	return 0.0;
 }
 
 //******************************************************************************
@@ -533,7 +536,8 @@ else	error_exit(ERROR_EXIT,
 "***** y_patch::plane_arc_length(): %s patch, plane=\"%s\", but\n"
 "                                   this patch doesn't contain that plane!\n"
 ,
-		   name(), plane);				/*NOTREACHED*/
+			   name(), plane);				/*NOTREACHED*/
+	return 0.0;
 }
 
 //******************************************************************************
@@ -689,8 +693,10 @@ return delta_rho() * delta_sigma() * val;
 //static
   fp patch::integration_coeff(enum integration_method method, int N, int i)
 {
-assert(i >= 0);
-assert(i <= N);
+	if (i < 0 || i > N) {
+	  jtutil::note_failure_state();
+	  return 0.0;
+	}
 
 if (method == integration_method__automatic_choice)
    then {
@@ -741,7 +747,8 @@ default:
 "***** patch::integration_coeff(): unknown method=(int)%d!\n"
 "                                  (this should never happen!)\n"
 ,
-		   int(method));				/*NOTREACHED*/
+			   int(method));				/*NOTREACHED*/
+	return 0.0;
 	}
 }
 
@@ -760,7 +767,7 @@ default:
 ghost_zone& patch::ghost_zone_on_edge(const patch_edge& e)
 	const
 {
-assert(e.my_patch() == *this);
+if (e.my_patch() != *this) jtutil::note_failure_state();
 return minmax_ang_ghost_zone(e.is_min(), e.is_rho());
 }
 
@@ -852,7 +859,8 @@ error_exit(ERROR_EXIT,
 "        no ghost zone contains point (this should never happen)!\n"
 "        patch=%s irho=%d isigma=%d\n"
 ,
-	   name(), irho, isigma);				/*NOTREACHED*/
+		   name(), irho, isigma);				/*NOTREACHED*/
+	return minmax_ang_ghost_zone(false, false);
 }
 
 //******************************************************************************
@@ -865,7 +873,7 @@ error_exit(ERROR_EXIT,
 void patch::create_mirror_symmetry_ghost_zone(const patch_edge& my_edge)
 {
 // make sure we belong to the right patch
-assert(my_edge.my_patch() == *this);
+if (my_edge.my_patch() != *this) { jtutil::note_failure_state(); return; }
 
 symmetry_ghost_zone *temp = new symmetry_ghost_zone(my_edge);
 set_ghost_zone(my_edge, temp);
@@ -883,7 +891,7 @@ void patch::create_periodic_symmetry_ghost_zone
 	 bool is_ipar_map_plus)
 {
 // make sure we belong to the right patch
-assert(my_edge.my_patch() == *this);
+if (my_edge.my_patch() != *this) { jtutil::note_failure_state(); return; }
 
 int my_sample_ipar = my_edge.min_ipar_without_corners();
 int other_sample_ipar = is_ipar_map_plus
@@ -910,7 +918,7 @@ void patch::create_interpatch_ghost_zone
 	 int patch_overlap_width)
 {
 // make sure we belong to the right patch
-assert(my_edge.my_patch() == *this);
+if (my_edge.my_patch() != *this) { jtutil::note_failure_state(); return; }
 
 interpatch_ghost_zone *temp
 	= new interpatch_ghost_zone(my_edge, other_edge,
@@ -932,7 +940,7 @@ ghost_zone*& ghost_zone_ptr_to_set
 	  ? (edge.is_rho() ? min_rho_ghost_zone_ : min_sigma_ghost_zone_)
 	  : (edge.is_rho() ? max_rho_ghost_zone_ : max_sigma_ghost_zone_);
 
-assert(ghost_zone_ptr_to_set == NULL);
+if (ghost_zone_ptr_to_set != NULL) { jtutil::note_failure_state(); return; }
 ghost_zone_ptr_to_set = gzp;
 }
 
@@ -1057,10 +1065,11 @@ return p.minmax_ang_patch_edge(common_is_p_min_q_max, common_is_p_rho);
 //
 void patch::assert_all_ghost_zones_fully_setup() const
 {
-assert(min_rho_ghost_zone_ != NULL);
-assert(max_rho_ghost_zone_ != NULL);
-assert(min_sigma_ghost_zone_ != NULL);
-assert(max_sigma_ghost_zone_ != NULL);
+if (min_rho_ghost_zone_ == NULL || max_rho_ghost_zone_ == NULL
+    || min_sigma_ghost_zone_ == NULL || max_sigma_ghost_zone_ == NULL) {
+  jtutil::note_failure_state();
+  return;
+}
 
 // these calls are no-ops for non-interpatch ghost zones
 min_rho_ghost_zone().assert_fully_setup();

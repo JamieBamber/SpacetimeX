@@ -478,22 +478,22 @@ public:
 public:
 	ghost_zone& min_rho_ghost_zone() const
 		{
-		assert(min_rho_ghost_zone_ != NULL);
+		if (min_rho_ghost_zone_ == NULL) jtutil::note_failure_state();
 		return *min_rho_ghost_zone_;
 		}
 	ghost_zone& max_rho_ghost_zone() const
 		{
-		assert(max_rho_ghost_zone_ != NULL);
+		if (max_rho_ghost_zone_ == NULL) jtutil::note_failure_state();
 		return *max_rho_ghost_zone_;
 		}
 	ghost_zone& min_sigma_ghost_zone() const
 		{
-		assert(min_sigma_ghost_zone_ != NULL);
+		if (min_sigma_ghost_zone_ == NULL) jtutil::note_failure_state();
 		return *min_sigma_ghost_zone_;
 		}
 	ghost_zone& max_sigma_ghost_zone() const
 		{
-		assert(max_sigma_ghost_zone_ != NULL);
+		if (max_sigma_ghost_zone_ == NULL) jtutil::note_failure_state();
 		return *max_sigma_ghost_zone_;
 		}
 	ghost_zone& minmax_rho_ghost_zone(bool want_min)

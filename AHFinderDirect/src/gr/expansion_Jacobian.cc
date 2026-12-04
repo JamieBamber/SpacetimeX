@@ -144,13 +144,14 @@ case Jacobian__numerical_perturbation:
 "***** expansion_Jacobian():\n"
 "        dummy computation isn't supported for\n"
 "        Jacobian_compute_method = \"numerical perturbation\"!\n");
-								/*NOTREACHED*/
+		return expansion_failure__invalid_configuration;
 
 case Jacobian__symbolic_diff:
 	error_exit(ERROR_EXIT,
 "***** expansion_Jacobian():\n"
 "        Jacobian_compute_method == \"symbolic differentiation\"\n"
-"        isn't implemented (yet)!\n");				/*NOTREACHED*/
+"        isn't implemented (yet)!\n");
+	return expansion_failure__invalid_configuration;
 
 case Jacobian__symbolic_diff_with_FD_dr:
 	if (active_flag)
@@ -177,7 +178,8 @@ default:
 "        unknown Jacobian_info.Jacobian_compute_method=(int)%d!\n"
 "        (this should never happen!)\n"
 ,
-		   int(Jacobian_info.Jacobian_compute_method));	/*NOTREACHED*/
+			   int(Jacobian_info.Jacobian_compute_method));
+	return expansion_failure__invalid_configuration;
 	}
 
  if (active_flag) {

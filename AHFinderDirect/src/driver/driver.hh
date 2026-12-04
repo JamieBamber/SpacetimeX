@@ -70,7 +70,8 @@ enum	initial_guess_method
 	initial_guess__Kerr_Kerr,
 	initial_guess__Kerr_KerrSchild,
 	initial_guess__coord_sphere,
-	initial_guess__coord_ellipsoid // no comma
+	initial_guess__coord_ellipsoid,
+	initial_guess__invalid
 	};
 
 //******************************************************************************
@@ -475,7 +476,7 @@ z,
      CCTK_REAL* const radius);
 
 // initial_guess.cc
-void setup_initial_guess(patch_system& ps,
+bool setup_initial_guess(patch_system& ps,
 			 const struct initial_guess_info& igi,
 			 const struct IO_info& IO_info,
 			 int hn, int N_horizons,

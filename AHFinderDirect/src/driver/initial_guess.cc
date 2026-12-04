@@ -13,6 +13,7 @@
 #include <assert.h>
 #include <math.h>
 #include <string.h>
+#include <vector>
 
 #include "util_Table.h"
 #include "cctk.h"
@@ -56,12 +57,12 @@ namespace AHFinderDirect
 //
 
 namespace {
-void setup_Kerr_horizon(patch_system& ps,
+bool setup_Kerr_horizon(patch_system& ps,
 			fp x_posn, fp y_posn, fp z_posn,
 			fp m, fp a,
 			bool Kerr_Schild_flag,
 			const struct verbose_info& verbose_info);
-void setup_coord_ellipsoid(patch_system& ps,
+bool setup_coord_ellipsoid(patch_system& ps,
 			   fp x_center, fp y_center, fp z_center,
 			   fp x_radius, fp y_radius, fp z_radius,
 			   bool print_msg_flag);
@@ -73,7 +74,7 @@ void setup_coord_ellipsoid(patch_system& ps,
 // This function sets up the initial guess for a single apparent horizon,
 // in the  h  angular gridfn.
 //
-void setup_initial_guess(patch_system& ps,
+bool setup_initial_guess(patch_system& ps,
 			 const struct initial_guess_info& igi,
 			 const struct IO_info& IO_info,
 			 int hn, int N_horizons,
@@ -91,16 +92,16 @@ case initial_guess__read_from_named_file:
 				    IO_info,
 				    igi.read_from_named_file_info.file_name,
 				    verbose_info.print_algorithm_highlights);
-	break;
+		return true;
 
 case initial_guess__read_from_h_file:
 	input_gridfn(ps, gfns::gfn__h,
 		     IO_info, IO_info.h_base_file_name, IO_info.h_min_digits,
 		     hn, verbose_info.print_algorithm_highlights);
-	break;
+		return true;
 
 case initial_guess__Kerr_Kerr:
-	setup_Kerr_horizon(ps,
+		return setup_Kerr_horizon(ps,
 			   igi.Kerr_Kerr_info.x_posn,
 			   igi.Kerr_Kerr_info.y_posn,
 			   igi.Kerr_Kerr_info.z_posn,
@@ -108,10 +109,9 @@ case initial_guess__Kerr_Kerr:
 			   igi.Kerr_Kerr_info.spin,
 			   false,		// Kerr coordinates
 			   verbose_info);
-	break;
 
 case initial_guess__Kerr_KerrSchild:
-	setup_Kerr_horizon(ps,
+		return setup_Kerr_horizon(ps,
 			   igi.Kerr_KerrSchild_info.x_posn,
 			   igi.Kerr_KerrSchild_info.y_posn,
 			   igi.Kerr_KerrSchild_info.z_posn,
@@ -119,10 +119,9 @@ case initial_guess__Kerr_KerrSchild:
 			   igi.Kerr_KerrSchild_info.spin,
 			   true,		// Kerr-Schild coordinates
 			   verbose_info);
-	break;
 
 case initial_guess__coord_sphere:
-	setup_coord_ellipsoid(ps,
+		return setup_coord_ellipsoid(ps,
 			      igi.coord_sphere_info.x_center,
 			      igi.coord_sphere_info.y_center,
 			      igi.coord_sphere_info.z_center,
@@ -130,10 +129,9 @@ case initial_guess__coord_sphere:
 			      igi.coord_sphere_info.radius,
 			      igi.coord_sphere_info.radius,
 			      verbose_info.print_algorithm_highlights);
-	break;
 
 case initial_guess__coord_ellipsoid:
-	setup_coord_ellipsoid(ps,
+		return setup_coord_ellipsoid(ps,
 			      igi.coord_ellipsoid_info.x_center,
 			      igi.coord_ellipsoid_info.y_center,
 			      igi.coord_ellipsoid_info.z_center,
@@ -141,13 +139,16 @@ case initial_guess__coord_ellipsoid:
 			      igi.coord_ellipsoid_info.y_radius,
 			      igi.coord_ellipsoid_info.z_radius,
 			      verbose_info.print_algorithm_highlights);
-	break;
 
 default:
-	CCTK_VWarn(FATAL_ERROR, __LINE__, __FILE__, CCTK_THORNSTRING,
-		   "unknown initial guess method=(int)%d!",
-		   int(igi.method));				/*NOTREACHED*/
-	}
+		CCTK_VInfo(CCTK_THORNSTRING,
+		           "AHFinderDirect warning: horizon %d has unknown initial "
+		           "guess method %d; skipping this search",
+		           hn, int(igi.method));
+		return false;
+		}
+
+return false;
 }
 
 //******************************************************************************
@@ -171,11 +172,13 @@ else if (STRING_EQUAL(initial_guess_method_string, "coordinate sphere"))
    then return initial_guess__coord_sphere;
 else if (STRING_EQUAL(initial_guess_method_string, "coordinate ellipsoid"))
    then return initial_guess__coord_ellipsoid;
-else	CCTK_VError(__LINE__, __FILE__, CCTK_THORNSTRING,
-"\n"
-"   decode_initial_guess_method():\n"
-"        unknown initial_guess_method_string=\"%s\"!",
-		   initial_guess_method_string);		/*NOTREACHED*/
+else	{
+	CCTK_VInfo(CCTK_THORNSTRING,
+	           "AHFinderDirect warning: unknown initial_guess_method \"%s\"; "
+	           "affected searches will be skipped",
+	           initial_guess_method_string);
+	return initial_guess__invalid;
+	}
 }
 
 //******************************************************************************
@@ -198,13 +201,24 @@ else	CCTK_VError(__LINE__, __FILE__, CCTK_THORNSTRING,
 // verbose_info = controls what messages we print
 //
 namespace {
-void setup_Kerr_horizon(patch_system& ps,
+bool setup_Kerr_horizon(patch_system& ps,
 			fp x_posn, fp y_posn, fp z_posn,
 			fp m, fp a,
 			bool Kerr_Schild_flag,
 			const struct verbose_info& verbose_info)
 {
 const char* const name = Kerr_Schild_flag ? "Kerr-Schild" : "Kerr";
+
+if (!isfinite(x_posn) || !isfinite(y_posn) || !isfinite(z_posn) ||
+    !isfinite(m) || !isfinite(a) || m <= 0.0 || fabs(a) > 1.0)
+   then {
+	CCTK_VInfo(CCTK_THORNSTRING,
+	           "AHFinderDirect warning: rejecting invalid Kerr initial guess "
+	           "position=(%g,%g,%g), mass=%g, spin=%g",
+	           double(x_posn), double(y_posn), double(z_posn),
+	           double(m), double(a));
+	return false;
+	}
 
 if (verbose_info.print_algorithm_highlights)
    then {
@@ -228,10 +242,10 @@ if (verbose_info.print_algorithm_details)
    then CCTK_VInfo(CCTK_THORNSTRING,
 		   "   setting coordinate %s",
 		   Kerr_Schild_flag ? "ellipsoid" : "sphere");
-setup_coord_ellipsoid(ps,
-		      x_posn, y_posn, z_posn,
-		      xy_radius, xy_radius, z_radius,
-		      verbose_info.print_algorithm_details);
+return setup_coord_ellipsoid(ps,
+			      x_posn, y_posn, z_posn,
+			      xy_radius, xy_radius, z_radius,
+			      verbose_info.print_algorithm_details);
 }
 	  }
 
@@ -258,11 +272,23 @@ setup_coord_ellipsoid(ps,
 //	CW = C - W
 //
 namespace {
-void setup_coord_ellipsoid(patch_system& ps,
+bool setup_coord_ellipsoid(patch_system& ps,
 			   fp x_center, fp y_center, fp z_center,
 			   fp x_radius, fp y_radius, fp z_radius,
 			   bool print_msg_flag)
 {
+if (!isfinite(x_center) || !isfinite(y_center) || !isfinite(z_center) ||
+    !isfinite(x_radius) || !isfinite(y_radius) || !isfinite(z_radius) ||
+    x_radius <= 0.0 || y_radius <= 0.0 || z_radius <= 0.0)
+   then {
+	CCTK_VInfo(CCTK_THORNSTRING,
+	           "AHFinderDirect warning: rejecting invalid ellipsoid initial "
+	           "guess center=(%g,%g,%g), radii=(%g,%g,%g)",
+	           double(x_center), double(y_center), double(z_center),
+	           double(x_radius), double(y_radius), double(z_radius));
+	return false;
+	}
+
 if (print_msg_flag)
    then {
 	CCTK_VInfo(CCTK_THORNSTRING,
@@ -273,7 +299,15 @@ if (print_msg_flag)
 		   double(x_radius), double(y_radius), double(z_radius));
 	}
 
-	for (int pn = 0 ; pn < ps.N_patches() ; ++pn)
+struct surface_value {
+	patch* p;
+	int irho;
+	int isigma;
+	fp r;
+};
+std::vector<surface_value> values;
+
+		for (int pn = 0 ; pn < ps.N_patches() ; ++pn)
 	{
 	patch& p = ps.ith_patch(pn);
 
@@ -306,30 +340,36 @@ if (print_msg_flag)
 		   then r = r_plus;
 		else if ((r_plus < 0.0) && (r_minus > 0.0))
 		   then r = r_minus;
-		else    CCTK_VWarn(FATAL_ERROR,
-				   __LINE__, __FILE__, CCTK_THORNSTRING,
-				   "\n"
-"   setup_coord_ellipsoid():\n"
-"        expected exactly one r>0 solution to quadratic, got 0 or 2!\n"
-"        %s patch (irho,isigma)=(%d,%d) ==> (rho,sigma)=(%g,%g)\n"
-"        direction cosines (xcos,ycos,zcos)=(%g,%g,%g)\n"
-"        r_plus=%g r_minus=%g\n"
-"        ==> this probably means the initial guess surface doesn't contain\n"
-"            the local origin point, or more generally that the initial\n"
-"            guess surface isn't a Strahlkoerper (\"star-shaped region\")\n"
-"            with respect to the local origin point\n"
-				   ,
-				   p.name(), irho, isigma,
-				   double(rho), double(sigma),
-				   double(xcos), double(ycos), double(zcos),
-				   double(r_plus), double(r_minus));
-		   						/*NOTREACHED*/
+			else {
+				CCTK_VInfo(CCTK_THORNSTRING,
+"AHFinderDirect warning: rejecting non-star-shaped initial guess; "
+"%s patch (irho,isigma)=(%d,%d), (rho,sigma)=(%g,%g), "
+"direction=(%g,%g,%g), roots=(%g,%g).  The horizon search will be skipped.",
+				           p.name(), irho, isigma,
+				           double(rho), double(sigma),
+				           double(xcos), double(ycos), double(zcos),
+				           double(r_plus), double(r_minus));
+				return false;
+				}
 
-		// r = horizon radius at this grid point
-		p.ghosted_gridfn(gfns::gfn__h, irho,isigma) = r;
+			if (!isfinite(r) || r <= 0.0) {
+				CCTK_VInfo(CCTK_THORNSTRING,
+				           "AHFinderDirect warning: rejecting invalid initial "
+				           "surface radius %g on %s patch; skipping search",
+				           double(r), p.name());
+				return false;
+				}
+			values.push_back(surface_value{&p, irho, isigma, r});
+			}
+			}
 		}
-		}
-	}
+
+// Commit only after every point has been validated.  A rejected guess must
+// never leave a mixture of old and newly computed radii in h.
+for (std::vector<surface_value>::const_iterator value = values.begin();
+     value != values.end(); ++value)
+   value->p->ghosted_gridfn(gfns::gfn__h, value->irho, value->isigma) = value->r;
+return true;
 }
 	  }
 

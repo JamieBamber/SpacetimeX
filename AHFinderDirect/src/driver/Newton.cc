@@ -729,6 +729,7 @@ else if (hs.has_genuine_horizons())
 	for (int iteration = 1 ; ; ++iteration)
 	{
 	jtutil::clear_array_bounds_error();
+	jtutil::clear_failure_state();
 	if (verbose_info.print_algorithm_debug)
 	   then CCTK_VInfo(CCTK_THORNSTRING,
 			   "beginning iteration %d (horizon_is_genuine=%d)",
@@ -1970,7 +1971,8 @@ void print_status(int N_active_procs,
 namespace {
 bool array_accesses_are_ok_on_all_procs()
 {
-const int local_error = jtutil::array_bounds_error_occurred() ? 1 : 0;
+const int local_error = (jtutil::array_bounds_error_occurred() ||
+                         jtutil::failure_state_occurred()) ? 1 : 0;
 int global_error = 0;
 MPI_Allreduce(&local_error, &global_error, 1, MPI_INT, MPI_MAX,
               MPI_COMM_WORLD);

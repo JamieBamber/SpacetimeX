@@ -61,6 +61,7 @@ else	CCTK_VError(__LINE__, __FILE__, CCTK_THORNSTRING,
 "   decode_Jacobian_compute_method():\n"
 "        unknown Jacobian_compute_method_string=\"%s\"!",
 		   Jacobian_compute_method_string);		/*NOTREACHED*/
+	return Jacobian__numerical_perturbation;
 }
 
 //******************************************************************************
@@ -101,6 +102,7 @@ default:
 	CCTK_VError(__LINE__, __FILE__, CCTK_THORNSTRING,
 		    "expansion_status_string(): unknown status=(int)%d!",
 		    status);					/*NOTREACHED*/
+	return "invalid expansion status";
 	}
 }
 

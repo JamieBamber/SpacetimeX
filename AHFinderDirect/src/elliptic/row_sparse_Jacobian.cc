@@ -530,12 +530,12 @@ if (print_flag)
 		N_nonzeros_, N_nonzeros_allocated_);
 	}
 
-assert(N_rows_ >= 0);
-assert(current_N_rows_ >= 0);
-assert(current_N_rows_ <= N_rows_);
-assert(N_nonzeros_ >= 0);
-assert(N_nonzeros_allocated_ >= 0);
-assert(N_nonzeros_ <= N_nonzeros_allocated_);
+if (N_rows_ < 0 || current_N_rows_ < 0 || current_N_rows_ > N_rows_
+    || N_nonzeros_ < 0 || N_nonzeros_allocated_ < 0
+    || N_nonzeros_ > N_nonzeros_allocated_) {
+  jtutil::note_failure_state();
+  return;
+}
 
 	for (int II = 0 ; II < current_N_rows_ ; ++II)
 	{
@@ -547,24 +547,28 @@ assert(N_nonzeros_ <= N_nonzeros_allocated_);
 	if (print_flag)
 	   then printf("\t%sposn=[%d,%d):", IOstr_, start+IO_, stop+IO_);
 	if (II > 0)
-	   then assert(IA_[II] >= IA_[II-1]);
-	assert(start >= 0);
-	assert(start <= N_nonzeros_allocated_);
-	assert(stop >= 0);
-	assert(stop <= N_nonzeros_allocated_);
-	assert(stop >= start);
+	   then if (IA_[II] < IA_[II-1]) { jtutil::note_failure_state(); return; }
+	if (start < 0 || start > N_nonzeros_allocated_ || stop < 0
+	    || stop > N_nonzeros_allocated_ || stop < start) {
+	  jtutil::note_failure_state();
+	  return;
+	}
 
 	if (print_flag)
 	   then printf("\t%sJJ =", IOstr_);
 		for (int posn = start ; posn < stop ; ++posn)
 		{
-		assert(posn >= 0);
-		assert(posn < N_nonzeros_allocated_);
+		if (posn < 0 || posn >= N_nonzeros_allocated_) {
+		  jtutil::note_failure_state();
+		  return;
+		}
 		const int gJJ = JA_[posn];
 		if (print_flag)
 		   then printf(" %d", gJJ);
-		assert(gJJ >= IO_);
-		assert(gJJ < N_rows_+IO_);
+		if (gJJ < IO_ || gJJ >= N_rows_+IO_) {
+		  jtutil::note_failure_state();
+		  return;
+		}
 		}
 	if (print_flag)
 	   then printf("\n");

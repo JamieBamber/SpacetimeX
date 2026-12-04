@@ -111,16 +111,22 @@ void xyz_of_r_mu_nu(fp r, fp mu, fp nu,   fp& x, fp& y, fp& z)
 {
 const fp sign_y        = signum(sin(mu));
 const fp sign_z_via_mu = signum(cos(mu));
-assert( jtutil::fuzzy<fp>::NE(cos(mu), 0.0) );
+	if (!jtutil::fuzzy<fp>::NE(cos(mu), 0.0)) {
+	  jtutil::note_failure_state(); x = y = z = 0.0; return;
+	}
 const fp y_over_z = tan(mu);
 
 const fp sign_x        = signum(sin(nu));
 const fp sign_z_via_nu = signum(cos(nu));
-assert( jtutil::fuzzy<fp>::NE(cos(nu), 0.0) );
+	if (!jtutil::fuzzy<fp>::NE(cos(nu), 0.0)) {
+	  jtutil::note_failure_state(); x = y = z = 0.0; return;
+	}
 const fp x_over_z = tan(nu);
 
 // failure of next assert() ==> inconsistent input (mu,nu)
-assert(sign_z_via_mu == sign_z_via_nu);
+	if (sign_z_via_mu != sign_z_via_nu) {
+	  jtutil::note_failure_state(); x = y = z = 0.0; return;
+	}
 const fp sign_z = sign_z_via_mu;
 
 const fp temp = 1.0 / sqrt(1.0 + pow2(y_over_z) + pow2(x_over_z));
@@ -154,16 +160,22 @@ const fp phi_bar = 0.5*PI - phi;
 
 const fp sign_z            = signum(sin(mu_bar));
 const fp sign_y_via_mu_bar = signum(cos(mu_bar));
-assert( jtutil::fuzzy<fp>::NE(cos(mu_bar), 0.0) );
+	if (!jtutil::fuzzy<fp>::NE(cos(mu_bar), 0.0)) {
+	  jtutil::note_failure_state(); x = y = z = 0.0; return;
+	}
 const fp z_over_y = tan(mu_bar);
 
 const fp sign_x             = signum(sin(phi_bar));
 const fp sign_y_via_phi_bar = signum(cos(phi_bar));
-assert( jtutil::fuzzy<fp>::NE(cos(phi_bar), 0.0) );
+	if (!jtutil::fuzzy<fp>::NE(cos(phi_bar), 0.0)) {
+	  jtutil::note_failure_state(); x = y = z = 0.0; return;
+	}
 const fp x_over_y = tan(phi_bar);
 
 // failure of next assert() ==> inconsistent input (mu,phi)
-assert(sign_y_via_mu_bar == sign_y_via_phi_bar);
+	if (sign_y_via_mu_bar != sign_y_via_phi_bar) {
+	  jtutil::note_failure_state(); x = y = z = 0.0; return;
+	}
 const fp sign_y = sign_y_via_mu_bar;
 
 const fp temp = 1.0 / sqrt(1.0 + pow2(z_over_y) + pow2(x_over_y));
@@ -196,16 +208,22 @@ const fp nu_bar = 0.5*PI - nu ;
 
 const fp sign_z            = signum(sin(nu_bar));
 const fp sign_x_via_nu_bar = signum(cos(nu_bar));
-assert( jtutil::fuzzy<fp>::NE(cos(nu_bar), 0.0) );
+	if (!jtutil::fuzzy<fp>::NE(cos(nu_bar), 0.0)) {
+	  jtutil::note_failure_state(); x = y = z = 0.0; return;
+	}
 const fp z_over_x = tan(nu_bar);
 
 const fp sign_y         = signum(sin(phi));
 const fp sign_x_via_phi = signum(cos(phi));
-assert( jtutil::fuzzy<fp>::NE(cos(phi), 0.0) );
+	if (!jtutil::fuzzy<fp>::NE(cos(phi), 0.0)) {
+	  jtutil::note_failure_state(); x = y = z = 0.0; return;
+	}
 const fp y_over_x = tan(phi   );
 
 // failure of next assert() ==> inconsistent input (nu,phi)
-assert(sign_x_via_nu_bar == sign_x_via_phi);
+	if (sign_x_via_nu_bar != sign_x_via_phi) {
+	  jtutil::note_failure_state(); x = y = z = 0.0; return;
+	}
 const fp sign_x = sign_x_via_nu_bar;
 
 const fp temp = 1.0 / sqrt(1.0 + pow2(z_over_x) + pow2(y_over_x));
@@ -531,7 +549,7 @@ xyz_of_r_mu_phi(1.0,mu,phi, x,y,z);
 
 ps_theta = theta_of_xyz(x, y, z);
 ps_phi = phi_of_xy(x, y);
-assert( fuzzy_EQ_ang(ps_phi, phi) );
+if (!fuzzy_EQ_ang(ps_phi, phi)) jtutil::note_failure_state();
 }
 	  }
 
@@ -547,7 +565,7 @@ xyz_of_r_nu_phi(1.0,nu,phi, x,y,z);
 
 ps_theta = theta_of_xyz(x, y, z);
 ps_phi = phi_of_xy(x, y);
-assert( fuzzy_EQ_ang(ps_phi, phi) );
+if (!fuzzy_EQ_ang(ps_phi, phi)) jtutil::note_failure_state();
 }
 	  }
 
@@ -577,7 +595,7 @@ xyz_of_r_theta_phi(1.0,ps_theta,ps_phi, x,y,z);
 
 mu  =  mu_of_yz(y, z);
 phi = phi_of_xy(x, y);
-assert( fuzzy_EQ_ang(phi, ps_phi) );
+if (!fuzzy_EQ_ang(phi, ps_phi)) jtutil::note_failure_state();
 }
 	  }
 
@@ -593,7 +611,7 @@ xyz_of_r_theta_phi(1.0,ps_theta,ps_phi, x,y,z);
 
 nu  =  nu_of_xz(x, z);
 phi = phi_of_xy(x, y);
-assert( fuzzy_EQ_ang(phi, ps_phi) );
+if (!fuzzy_EQ_ang(phi, ps_phi)) jtutil::note_failure_state();
 }
 	  }
 
@@ -663,7 +681,8 @@ else	error_exit(PANIC_EXIT,
 "***** local_coords::mu_nu_phi::name_of_coords_set:\n"
 "        S=0x%x isn't a valid  coords_set  bit vector!\n"
 ,
-		   int(S));					/*NOTREACHED*/
+			   int(S));					/*NOTREACHED*/
+return "invalid";
 }
 
 //******************************************************************************
