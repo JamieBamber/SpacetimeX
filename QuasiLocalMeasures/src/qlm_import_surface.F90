@@ -27,7 +27,23 @@ subroutine qlm_import_surface (CCTK_ARGUMENTS, hn)
   end if
   
   sn = sf_IdFromName(surface_index(hn), surface_name(hn)) + 1
-  
+
+  ! A configured QLM entry may legitimately refer to a surface which has not
+  ! been found yet, but an unresolved index/name must never be used to index
+  ! the SphericalSurface arrays.  Treat it exactly like unavailable horizon
+  ! data and let the remaining surfaces continue.
+  if (sn < 1 .or. sn > nsurfaces) then
+     if (verbose /= 0) then
+        call CCTK_INFO ("No valid spherical surface selected")
+     end if
+     qlm_calc_error(hn) = 1
+     qlm_have_valid_data(hn) = 0
+     qlm_have_killing_vector(hn) = 0
+     qlm_timederiv_order(hn) = 0
+     qlm_iteration(hn) = cctk_iteration
+     return
+  end if
+
   if (verbose/=0 .or. veryverbose/=0) then
      call CCTK_FortranString(sname_length, surface_name(hn), sname)
      ! no error checking since FortranString's truncation is sufficient

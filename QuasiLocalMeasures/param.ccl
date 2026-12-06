@@ -10,7 +10,7 @@ BOOLEAN veryverbose "Produce much log output while running" STEERABLE=always
 
 
 
-INT num_surfaces "Number of surfaces"
+INT num_surfaces "Number of surfaces" STEERABLE=recover
 {
   0:100 :: ""
 } 1
@@ -23,13 +23,13 @@ INT calculate_every "How often to calculate quasi-local measures" STEERABLE=alwa
 
 
 
-INT surface_index[100] "Spherical surface that contains the surface shape"
+INT surface_index[100] "Spherical surface that contains the surface shape" STEERABLE=recover
 {
   -1  :: "do not calculate"
   0:* :: "surface index"
 } -1
 
-STRING surface_name[100] "Spherical surface that contains the surface shape"
+STRING surface_name[100] "Spherical surface that contains the surface shape" STEERABLE=recover
 {
   ""   :: "use surface_index"
   ".*" :: "surface name"

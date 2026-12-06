@@ -72,3 +72,14 @@ SCHEDULE GROUP QuasiLocalMeasures_Calculate AT CCTK_POST_RECOVER_VARIABLES \
   AFTER (AHFinderDirect_restore_recovered_surfaces TmunuBaseX_SetTmunuVars)
 {
 } "Calculate cadence-selected quasi-local quantities after recovery"
+
+# QLM storage is deliberately excluded from checkpoints.  Reinitialise the
+# per-surface status/time-level state after recovery, including when the
+# recover-steerable surface list or num_surfaces has been changed.
+SCHEDULE qlm_init AT CCTK_POST_RECOVER_VARIABLES \
+  BEFORE QuasiLocalMeasures_Calculate
+{
+  OPTIONS: global
+  LANG: Fortran
+  WRITES: qlm_state(everywhere)
+} "Reinitialise QLM state after recovery"
