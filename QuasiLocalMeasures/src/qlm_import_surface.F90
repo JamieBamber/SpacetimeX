@@ -23,7 +23,15 @@ subroutine qlm_import_surface (CCTK_ARGUMENTS, hn)
   
   if ((surface_index(hn) < 0 .or. surface_index(hn) >= nsurfaces) .and. &
       CCTK_EQUALS(surface_name(hn), "")) then
-     call CCTK_WARN (0, "Illegal spherical surface index specified")
+     if (verbose /= 0) then
+        call CCTK_INFO ("No valid spherical surface selected")
+     end if
+     qlm_calc_error(hn) = 1
+     qlm_have_valid_data(hn) = 0
+     qlm_have_killing_vector(hn) = 0
+     qlm_timederiv_order(hn) = 0
+     qlm_iteration(hn) = cctk_iteration
+     return
   end if
   
   sn = sf_IdFromName(surface_index(hn), surface_name(hn)) + 1
